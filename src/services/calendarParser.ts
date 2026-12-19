@@ -44,6 +44,7 @@ type DateValue =
   | { kind: "day_after_tomorrow" }
   | { kind: "weekday"; modifier: "this" | "next" | null; weekdayIndex: number }
   | { kind: "explicit"; year: number; month: number; day: number }
+  | { kind: "day_of_month"; day: number }
   | { kind: "month_day"; month: number; day: number };
 
 const WEEKDAYS = [
@@ -100,6 +101,8 @@ const DAY_MONTH_RE =
   /\b(?:on\s+)?(\d{1,2})(?:st|nd|rd|th)?(?:\s+of)?\s+(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec)(?:,?\s+(\d{4}))?\b/gi;
 const MONTH_DAY_RE =
   /\b(?:on\s+)?(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?\b/gi;
+const DAY_OF_MONTH_RE =
+  /\b(on\s+(?:the\s+)?|the\s+)?(\d{1,2})(?:st|nd|rd|th)\b/gi;
 const DAY_AFTER_TOMORROW_RE =
   /\b(?:on\s+)?(?:the\s+)?day\s+after\s+tomorrow\b/gi;
 const RELATIVE_DAY_RE = /\b(?:on\s+)?(today|tomorrow)\b/gi;
@@ -410,6 +413,17 @@ function resolveDateValue(
     };
   }
 
+  if (dateValue.kind === "day_of_month") {
+    // A short month can push the next occurrence one month further out.
+    for (let offset = 0; offset <= 2; offset++) {
+      const date = new Date(today.getFullYear(), today.getMonth() + offset, dateValue.day);
+      if (date > today && date.getDate() === dateValue.day) {
+        return { date, error: null };
+      }
+    }
+    return { date: null, error: "Invalid calendar date" };
+  }
+
   let year = today.getFullYear();
   if (dateValue.month === 2 && dateValue.day === 29) {
     while (!isLeapYear(year) || new Date(year, 1, 29) < today) {
@@ -574,6 +588,21 @@ export function parseCalendarInput(
         dateMatches.push({ kind: "month_day", month, day });
       }
     }
+    spans.push({ start, end });
+  }
+
+  for (const match of raw.matchAll(DAY_OF_MONTH_RE)) {
+    const start = match.index ?? 0;
+    const end = start + match[0].length;
+    if (overlaps(start, end)) continue;
+    // Leave ordinals in titles and addresses like "1st birthday" or "5th Avenue".
+    if (
+      !match[1] &&
+      !/^\s*(?:$|[.,;]|\d|(?:at|from|between|for|noon|midnight)\b)/i.test(raw.slice(end))
+    ) {
+      continue;
+    }
+    dateMatches.push({ kind: "day_of_month", day: Number(match[2]) });
     spans.push({ start, end });
   }
 

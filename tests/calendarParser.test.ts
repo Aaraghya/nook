@@ -47,6 +47,8 @@ test("dates: relative and explicit date phrases", () => {
     ["Standup 2026-12-01", 2026, 12, 1],
     ["Standup on 3rd of december", 2026, 12, 3],
     ["Standup december 3rd, 2026", 2026, 12, 3],
+    ["Standup on 29th of october", 2027, 10, 29],
+    ["Standup on november 25th", 2026, 11, 25],
   ];
 
   for (const [input, y, m, d] of cases) {
@@ -54,6 +56,24 @@ test("dates: relative and explicit date phrases", () => {
     assert.equal(parsed.title, "Standup", `title failed for "${input}"`);
     assertLocalDateTime(parsed.start, y, m, d, 9, 0);
     assertLocalDateTime(parsed.end, y, m, d, 10, 0);
+  }
+});
+
+test("monthless ordinals select the next matching day strictly after today", () => {
+  const cases: Array<[Date, string, number, number, number]> = [
+    [makeRef(2026, 11, 25), "date on the 29th", 2026, 11, 29],
+    [makeRef(2026, 11, 29, 8), "date on the 29th", 2026, 12, 29],
+    [makeRef(2026, 11, 30), "date on 29th", 2026, 12, 29],
+    [makeRef(2026, 12, 25), "date the 2nd", 2027, 1, 2],
+    [makeRef(2026, 1, 30), "date on the 29th", 2026, 3, 29],
+  ];
+
+  for (const [ref, input, y, m, d] of cases) {
+    const res = parseCalendarInput(input, ref);
+    assert.equal(res.hasExplicitDate, true);
+    assert.ok(res.event);
+    assert.equal(res.event.title, "date");
+    assertLocalDateTime(res.event.start, y, m, d, 9, 0);
   }
 });
 
@@ -67,6 +87,7 @@ test("date-only inputs keep fallback title and default 9am-10am", () => {
     ["this friday", 2026, 11, 27],
     ["on 26 november", 2026, 11, 26],
     ["on november 26", 2026, 11, 26],
+    ["29th", 2026, 11, 29],
     ["26/11/2026", 2026, 11, 26],
   ];
 
@@ -279,6 +300,10 @@ test("title preservation: ordinary numbers, capitalization, punctuation", () => 
   const e5 = parseEventText("  Dentist   Appointment,   TOMORROW   AT  4PM.  ", ref);
   assert.equal(e5.title, "Dentist Appointment");
   assertLocalDateTime(e5.start, 2026, 11, 26, 16, 0);
+
+  const e6 = parseEventText("1st birthday on december 3rd at 2pm", ref);
+  assert.equal(e6.title, "1st birthday");
+  assertLocalDateTime(e6.start, 2026, 12, 3, 14, 0);
 });
 
 test("year inference rolls past month/day into next year", () => {
@@ -300,6 +325,7 @@ test("invalid dates, invalid times, and ambiguous multiple expressions report er
   const invalids = [
     "Meeting on 31/02/2026 at 10am",
     "Meeting on february 30 at 10am",
+    "Meeting on the 32nd",
     "Meeting tomorrow at 25:00",
     "Meeting tomorrow at 13pm",
     "Meeting tomorrow at 0am",
