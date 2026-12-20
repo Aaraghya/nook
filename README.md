@@ -24,20 +24,13 @@ calendar shortcuts apply when the calendar panel is focused.
 
 ## download nook
 
-download the latest version from the [nook releases page](https://github.com/Aaraghya/nook/releases/latest).
-for most users, download:
-
-```text
-Nook_0.3.1_x64-setup.exe
-```
-
-this is the recommended installer.
+[download nook.exe for windows x64](https://github.com/Aaraghya/nook/releases/download/v0.3.1/nook.exe). this installer includes nook, the webview2 loader and the offline webview2 runtime installer. just open the file and follow the prompts.
 
 ## installing nook on windows
 
 1. open the [latest nook release](https://github.com/Aaraghya/nook/releases/latest) on github.
 2. scroll down to the **assets** section.
-3. download `Nook_0.3.1_x64-setup.exe`.
+3. download `nook.exe`.
 4. open the downloaded installer from your browser's downloads list or from your windows downloads folder.
 5. if windows displays a security warning, confirm that the file came from the official nook github releases page. nook is currently unsigned, so windows may display a smartscreen warning.
 6. if you trust the download, select **more info**, then select **run anyway**.
@@ -51,7 +44,8 @@ ctrl + shift + n
 
 ## alternative downloads
 
-the release page also includes two alternatives:
+the release page also includes three alternatives:
+- `Nook_0.3.1_x64-setup.exe` - a smaller installer that downloads webview2 if needed
 - `Nook_0.3.1_x64_en-US.msi` - an msi installer for users or environments that prefer windows installer packages
 - `Nook_0.3.1_x64-portable.zip` - a portable version that runs without installation
 
