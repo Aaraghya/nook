@@ -126,6 +126,68 @@ test("times: single, 24h, named, and range formats", () => {
   }
 });
 
+test("compact times match colon times and preserve whole hours", () => {
+  const ref = makeRef();
+  const cases: Array<[string, string, number, number]> = [
+    ["9am", "9:00am", 9, 0],
+    ["930am", "9:30am", 9, 30],
+    ["0930 AM", "09:30 AM", 9, 30],
+    ["1230pm", "12:30pm", 12, 30],
+    ["1230 PM", "12:30 PM", 12, 30],
+    ["6pm", "6:00pm", 18, 0],
+    ["705pM", "7:05pm", 19, 5],
+    ["1200am", "12:00am", 0, 0],
+    ["1200pm", "12:00pm", 12, 0],
+  ];
+
+  for (const [input, colon, hour, minute] of cases) {
+    const result = parseCalendarInput(input, ref);
+    assert.equal(result.hasExplicitTime, true, input);
+    assert.ok(result.event, input);
+    assertLocalDateTime(result.event.start, 2026, 11, 26, hour, minute);
+    assert.deepEqual(result, parseCalendarInput(colon, ref), input);
+  }
+});
+
+test("compact times work with dates, locations, durations, and ranges", () => {
+  const ref = makeRef();
+  const lunch = parseEventText("Lunch tomorrow at 1230pm at Cafe for 45 minutes", ref);
+  assert.equal(lunch.title, "Lunch");
+  assert.equal(lunch.location, "Cafe");
+  assertLocalDateTime(lunch.start, 2026, 11, 26, 12, 30);
+  assertLocalDateTime(lunch.end, 2026, 11, 26, 13, 15);
+
+  for (const date of ["November 29", "29 November", "the 29th"]) {
+    const event = parseEventText(`Lunch on ${date} 1230 PM`, ref);
+    assert.equal(event.title, "Lunch");
+    assertLocalDateTime(event.start, 2026, 11, 29, 12, 30);
+  }
+
+  for (const [compact, colon] of [
+    ["from 930am to 11:15am", "from 9:30am to 11:15am"],
+    ["between 1130 AM and 1230 PM", "between 11:30 AM and 12:30 PM"],
+    ["1130pm-1215am", "11:30pm-12:15am"],
+    ["930-1045am", "9:30-10:45am"],
+  ]) {
+    assert.deepEqual(
+      parseEventText(`Shift ${compact}`, ref),
+      parseEventText(`Shift ${colon}`, ref),
+      compact,
+    );
+  }
+});
+
+test("numbers without AM/PM and embedded identifiers stay out of the time parser", () => {
+  for (const title of ["Room 930", "Order 1230", "Project A930am", "Batch 12345pm", "ID 930amp"]) {
+    const result = parseCalendarInput(title, makeRef());
+    assert.equal(result.hasExplicitTime, false, title);
+    assert.equal(result.event?.title, title);
+  }
+  const visit = parseEventText("Visit at 1230 Main St tomorrow at 930am", makeRef());
+  assert.equal(visit.location, "1230 Main St");
+  assertLocalDateTime(visit.start, 2026, 11, 26, 9, 30);
+});
+
 test("time-only inputs default to tomorrow", () => {
   const ref = makeRef(2026, 11, 25, 10, 0);
   const res = parseCalendarInput("at 8:30pm", ref);
@@ -330,6 +392,15 @@ test("invalid dates, invalid times, and ambiguous multiple expressions report er
     "Meeting tomorrow at 13pm",
     "Meeting tomorrow at 0am",
     "Meeting tomorrow at 8:75pm",
+    "Meeting tomorrow at 960am",
+    "Meeting tomorrow at 1260 PM",
+    "Meeting tomorrow at 1300pm",
+    "Meeting tomorrow at 000am",
+    "Meeting tomorrow at 0030pm",
+    "Meeting tomorrow at 930am or 1230 PM",
+    "Meeting tomorrow at 930am or 10:30am",
+    "Meeting from 930am to 1360pm",
+    "Meeting 930am-1030am for 30 minutes",
     "Meeting tomorrow at 9am for 0 minutes",
     "Meeting today or tomorrow at 9am",
     "Meeting tomorrow at 9am or 11am",
