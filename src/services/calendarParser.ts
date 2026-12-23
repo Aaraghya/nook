@@ -98,9 +98,9 @@ const DMY_DATE_RE =
 const DM_DATE_RE =
   /(?<![:/\-\d])\bon\s+(\d{1,2})\/(\d{1,2})(?![:/\-\d])/gi;
 const DAY_MONTH_RE =
-  /\b(?:on\s+)?(\d{1,2})(?:st|nd|rd|th)?(?:\s+of)?\s+(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec)(?:,?\s+(\d{4}))?\b/gi;
+  /\b(?:on\s+)?(\d{1,2})(?:st|nd|rd|th)?(?:\s+of)?\s+(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec)(?:,?\s+(\d{4})(?!\s*(?:am|pm)\b))?\b/gi;
 const MONTH_DAY_RE =
-  /\b(?:on\s+)?(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?\b/gi;
+  /\b(?:on\s+)?(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4})(?!\s*(?:am|pm)\b))?\b/gi;
 const DAY_OF_MONTH_RE =
   /\b(on\s+(?:the\s+)?|the\s+)?(\d{1,2})(?:st|nd|rd|th)\b/gi;
 const DAY_AFTER_TOMORROW_RE =
@@ -110,18 +110,18 @@ const WEEKDAY_RE =
   /\b(?:on\s+)?(?:(this|next)\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/gi;
 
 const TIME_TOKEN =
-  "(?:noon|midnight|\\d{1,2}(?::\\d{2})?(?:\\s*(?:am|pm))?)";
+  "(?:noon|midnight|\\d{1,2}(?::?\\d{2})?(?:\\s*(?:am|pm))?)";
 const BETWEEN_RANGE_RE = new RegExp(
   `\\bbetween\\s+(${TIME_TOKEN})\\s+and\\s+(${TIME_TOKEN})(?![:/\\-\\d])\\b`,
   "gi",
 );
 const CONNECTOR_RANGE_RE = new RegExp(
-  `(?:\\b(?:from|at)\\s+)?(?<![:/\\-\\d])(${TIME_TOKEN})\\s*(?:-|–|—|\\bto\\b|\\btill\\b|\\buntil\\b)\\s*(${TIME_TOKEN})(?![:/\\-\\d])\\b`,
+  `(?:\\b(?:from|at)\\s+)?(?<![:/\\-\\w])(${TIME_TOKEN})\\s*(?:-|–|—|\\bto\\b|\\btill\\b|\\buntil\\b)\\s*(${TIME_TOKEN})(?![:/\\-\\d])\\b`,
   "gi",
 );
 const NAMED_TIME_RE = /\b(?:at\s+)?(noon|midnight)\b/gi;
 const TIME_12H_RE =
-  /(?:\bat\s+)?(?<![:/\-\d])(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/gi;
+  /(?:\bat\s+)?(?<![:/\-\w])(\d{1,2})(?::?(\d{2}))?\s*(am|pm)\b/gi;
 const TIME_24H_RE =
   /(?:\bat\s+)?(?<![:/\-\d])(\d{1,2}):(\d{2})(?!\s*(?:am|pm)|[:/\-\d])\b/gi;
 const AT_RE = /\bat\b/gi;
@@ -188,7 +188,7 @@ function parseTimeToken(token: string): ParsedTokenTime | null {
   if (trimmed === "midnight") {
     return { kind: "named", hour: 0, minute: 0, meridiem: "am" };
   }
-  const m12 = trimmed.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/);
+  const m12 = trimmed.match(/^(\d{1,2})(?::?(\d{2}))?\s*(am|pm)$/);
   if (m12) {
     return {
       kind: "12h",
@@ -206,12 +206,13 @@ function parseTimeToken(token: string): ParsedTokenTime | null {
       meridiem: null,
     };
   }
-  const mBare = trimmed.match(/^(\d{1,2})$/);
+  // Only the left side of a range can borrow AM/PM, as in "930-1045am".
+  const mBare = trimmed.match(/^(\d{1,2})(\d{2})?$/);
   if (mBare) {
     return {
       kind: "bare",
       hour: Number(mBare[1]),
-      minute: 0,
+      minute: mBare[2] ? Number(mBare[2]) : 0,
       meridiem: null,
     };
   }
@@ -254,11 +255,11 @@ function resolveTokenToTimeInfo(
     return { time: { hour: token.hour, minute: token.minute }, error: null };
   }
   if (token.kind === "bare" && fallbackMeridiem !== null) {
-    if (token.hour < 1 || token.hour > 12) {
+    if (token.hour < 1 || token.hour > 12 || token.minute > 59) {
       return { time: null, error: "Invalid time range expression" };
     }
     return {
-      time: { hour: to24Hour(token.hour, fallbackMeridiem), minute: 0 },
+      time: { hour: to24Hour(token.hour, fallbackMeridiem), minute: token.minute },
       error: null,
     };
   }

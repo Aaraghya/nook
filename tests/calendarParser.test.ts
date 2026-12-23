@@ -145,7 +145,11 @@ test("compact times match colon times and preserve whole hours", () => {
     assert.equal(result.hasExplicitTime, true, input);
     assert.ok(result.event, input);
     assertLocalDateTime(result.event.start, 2026, 11, 26, hour, minute);
-    assert.deepEqual(result, parseCalendarInput(colon, ref), input);
+    assert.deepEqual(
+      parseCalendarInput(`Sync at ${input}`, ref),
+      parseCalendarInput(`Sync at ${colon}`, ref),
+      input,
+    );
   }
 });
 
