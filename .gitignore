@@ -14,3 +14,6 @@ src-tauri/gen/schemas
 !.env.example
 .DS_Store
 *.log
+
+# Local temporary files
+tmp/
