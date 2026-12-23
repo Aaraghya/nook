@@ -8,9 +8,11 @@ i got tired of opening three different tabs to handle simple everyday tasks, so 
 
 - **clipstack** - clipboard history with search, pinning, and one-click copy-back
 - **now playing** - see and control media playing on your pc
-- **calendar** - parse natural-language events, save them persistently, and open them in google calendar
+- **calendar** - save up to 10 entries in natural language and open them in google calendar
 - **system tray** - keep nook running quietly and launch it at startup
-- **local-first storage** - calendar and clipstack stay on your machine
+- **local sqlite storage** - calendar and clipstack stay on your machine
+
+try `lunch tomorrow at 1230pm` in calendar. nook reads it as 12:30 pm. you can also type `930am`, `1230 PM`, or a range like `930am-1045am`. include am or pm for compact times so numbers in titles and addresses stay put.
 
 ### keyboard shortcuts
 
@@ -24,7 +26,7 @@ calendar shortcuts apply when the calendar panel is focused.
 
 ## download nook
 
-[download nook.exe for windows x64](https://github.com/Aaraghya/nook/releases/download/v0.3.1/nook.exe). this installer includes nook, the webview2 loader and the offline webview2 runtime installer. just open the file and follow the prompts.
+[download nook.exe for windows x64](https://github.com/Aaraghya/nook/releases/download/v0.4.0/nook.exe). this installer includes nook, the webview2 loader and the offline webview2 runtime installer. just open the file and follow the prompts.
 
 ## installing nook on windows
 
@@ -45,9 +47,9 @@ ctrl + shift + n
 ## alternative downloads
 
 the release page also includes three alternatives:
-- `Nook_0.3.1_x64-setup.exe` - a smaller installer that downloads webview2 if needed
-- `Nook_0.3.1_x64_en-US.msi` - an msi installer for users or environments that prefer windows installer packages
-- `Nook_0.3.1_x64-portable.zip` - a portable version that runs without installation
+- `Nook_0.4.0_x64-setup.exe` - a smaller installer that downloads webview2 if needed
+- `Nook_0.4.0_x64_en-US.msi` - an msi installer for users or environments that prefer windows installer packages
+- `Nook_0.4.0_x64-portable.zip` - a portable version for pcs with the webview2 runtime already installed
 
 extract the zip to any folder and run `nook.exe`. keep `WebView2Loader.dll` in the same folder as `nook.exe`. your data is still stored locally in your windows user profile.
 
@@ -97,6 +99,14 @@ the built application and installers will be generated inside:
 ```text
 src-tauri/target/release/
 ```
+
+to build the single-file windows installer with the offline webview2 runtime, run this from the repository root:
+
+```bash
+npm run tauri -- build --bundles nsis --config src-tauri/tauri.offline.conf.json
+```
+
+publish the generated `bundle/nsis/*-setup.exe` as `nook.exe`. the application binary in the release folder may require `WebView2Loader.dll` alongside it.
 
 for any questions / suggestions, hmu @ aaraghya1@gmail.com ! ty <3
 
