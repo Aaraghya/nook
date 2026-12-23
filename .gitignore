@@ -17,3 +17,11 @@ src-tauri/gen/schemas
 
 # Local temporary files
 tmp/
+
+# Updater signing material must live outside the repository.
+*.key
+*.key.*
+*.dpapi
+*.minisign.key
+*.pfx
+*.p12

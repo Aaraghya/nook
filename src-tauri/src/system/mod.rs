@@ -24,7 +24,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn ensure_watcher() {
+pub(crate) fn ensure_watcher() {
     let Ok(exe) = std::env::current_exe() else {
         return;
     };

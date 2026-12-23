@@ -1,0 +1,44 @@
+name: Prepare Windows release files
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  draft:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    environment: nook-release
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: rustup update stable
+      - run: npm ci
+      - run: npm test
+      - run: cargo test --manifest-path src-tauri/Cargo.toml --release --locked
+      - run: ./scripts/Build-Release.ps1 -Stage Build
+      - name: Sign installers and verify the update manifest
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: ./scripts/Build-Release.ps1 -Stage Bundle
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nook-windows-draft
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            src-tauri/target/v*/nook.exe
+            src-tauri/target/v*/Nook_*_x64-setup.exe
+            src-tauri/target/v*/Nook_*_x64_en-US.msi
+            src-tauri/target/v*/Nook_*_x64-portable.zip
+            src-tauri/target/v*/Nook_*.sig
+            src-tauri/target/v*/latest.json

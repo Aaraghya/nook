@@ -37,8 +37,12 @@ pub fn run() {
             None,
         ))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(commands::updates::PendingUpdate::default())
         .on_window_event(system::handle_window_event)
         .invoke_handler(tauri::generate_handler![
+            commands::updates::check_for_update,
+            commands::updates::install_update,
             commands::music::music_get_state,
             commands::music::music_play_pause,
             commands::music::music_next,

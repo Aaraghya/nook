@@ -8,3 +8,4 @@
 pub mod calendar;
 pub mod clipboard;
 pub mod music;
+pub mod updates;

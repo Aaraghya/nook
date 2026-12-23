@@ -6,6 +6,7 @@ import { MusicCard } from "./components/MusicPlayer/MusicCard";
 import { ClearAllButton } from "./components/common/ClearAllButton";
 import { SegmentedTabs } from "./components/common/SegmentedTabs";
 import { TitleBar } from "./components/common/TitleBar";
+import { UpdateNotice } from "./components/common/UpdateNotice";
 import { useUiStore } from "./stores/ui";
 import type { TabId } from "./types";
 
@@ -25,6 +26,7 @@ export default function App() {
   return (
     <div className="flex h-full flex-col overflow-hidden">
       <TitleBar />
+      <UpdateNotice />
       <main className="flex min-h-0 flex-1 flex-col gap-3 px-4 pb-4">
         <MusicCard />
         <div className="flex shrink-0 items-center gap-2">

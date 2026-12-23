@@ -2,8 +2,11 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use windows::core::w;
-use windows::Win32::Foundation::GetLastError;
-use windows::Win32::System::Threading::CreateMutexW;
+use windows::Win32::Foundation::{CloseHandle, GetLastError, WAIT_OBJECT_0};
+use windows::Win32::System::Threading::{
+    CreateEventW, CreateMutexW, OpenEventW, SetEvent, WaitForSingleObject, EVENT_MODIFY_STATE,
+    INFINITE,
+};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     RegisterHotKey, UnregisterHotKey, HOT_KEY_MODIFIERS, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, VK_N,
 };
@@ -13,6 +16,18 @@ const HOTKEY_ID: i32 = 1;
 const ERROR_ALREADY_EXISTS: u32 = 183;
 const REGISTER_RETRY_MS: u64 = 1000;
 const STARTUP_GRACE_MS: u64 = 1000;
+const UPDATE_EVENT: windows::core::PCWSTR = w!("Local\\NookHotkeyWatcherUpdate");
+
+// This helper uses the same executable as Nook and would keep it locked
+// even after the main process exits for a Windows update.
+pub fn stop_for_update() {
+    unsafe {
+        if let Ok(event) = OpenEventW(EVENT_MODIFY_STATE, false, UPDATE_EVENT) {
+            let _ = SetEvent(event);
+            let _ = CloseHandle(event);
+        }
+    }
+}
 
 pub fn run() {
     if let Ok(handle) = unsafe { CreateMutexW(None, false, w!("NookHotkeyWatcherSingleton")) } {
@@ -21,6 +36,14 @@ pub fn run() {
         }
         let _ = handle;
     }
+    std::thread::spawn(|| unsafe {
+        if let Ok(event) = CreateEventW(None, false, false, UPDATE_EVENT) {
+            if WaitForSingleObject(event, INFINITE) == WAIT_OBJECT_0 {
+                std::process::exit(0);
+            }
+            let _ = CloseHandle(event);
+        }
+    });
     std::thread::sleep(Duration::from_millis(STARTUP_GRACE_MS));
     let mut registered = false;
     loop {
