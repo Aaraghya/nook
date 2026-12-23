@@ -9,10 +9,7 @@ i got tired of opening three different tabs to handle simple everyday tasks, so 
 - **clipstack** - clipboard history with search, pinning, and one-click copy-back
 - **now playing** - see and control media playing on your pc
 - **calendar** - save up to 10 entries in natural language and open them in google calendar
-- **system tray** - keep nook running quietly and launch it at startup
 - **local sqlite storage** - calendar and clipstack stay on your machine
-
-try `lunch tomorrow at 1230pm` in calendar. nook reads it as 12:30 pm. you can also type `930am`, `1230 PM`, or a range like `930am-1045am`. include am or pm for compact times so numbers in titles and addresses stay put.
 
 ### keyboard shortcuts
 
@@ -26,7 +23,7 @@ calendar shortcuts apply when the calendar panel is focused.
 
 ## download nook
 
-[download nook.exe for windows x64](https://github.com/Aaraghya/nook/releases/download/v0.4.0/nook.exe). this installer includes nook, the webview2 loader and the offline webview2 runtime installer. just open the file and follow the prompts.
+[download nook.exe for windows x64](https://github.com/Aaraghya/nook/releases/download/v0.4.0/nook.exe). just open the file and follow the prompts.
 
 ## installing nook on windows
 
@@ -61,7 +58,7 @@ your calendar entries and clipstack history are stored locally at:
 %appdata%\com.pocket.desktop\pocket.db
 ```
 
-each windows user and computer has its own local database. downloading nook from github does not give anyone access to another user's entries.
+downloading nook from github does not give anyone access to another user's entries.
 nook only leaves your computer when you choose to open a link in google calendar or interact with an external service yourself.
 
 ## building nook from source
