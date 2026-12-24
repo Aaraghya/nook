@@ -16,6 +16,10 @@ use windows::Win32::System::Memory::{
 
 use crate::storage::Db;
 
+pub(crate) mod image_clipboard;
+pub(crate) mod images;
+mod pixels;
+
 const CLIPBOARD_EVENT: &str = "clipboard:new";
 const CF_UNICODETEXT: u32 = 13;
 const HISTORY_CAP: usize = 100;
@@ -151,6 +155,9 @@ pub fn init(app: &AppHandle) {
         suppressed_content: Mutex::new(None),
     });
     let handle = app.clone();
+    // Leave the existing text startup behavior intact. Only capture images
+    // copied after the monitor starts, so a deleted clip stays deleted.
+    let initial_sequence = unsafe { GetClipboardSequenceNumber() };
     thread::spawn(move || loop {
         thread::sleep(Duration::from_millis(POLL_INTERVAL_MS));
         let sequence = unsafe { GetClipboardSequenceNumber() };
@@ -159,17 +166,30 @@ pub fn init(app: &AppHandle) {
         if sequence == 0 || sequence == *stored {
             continue;
         }
+        let Some(clip) = read_clipboard(sequence != initial_sequence) else {
+            continue;
+        };
         *stored = sequence;
         drop(stored);
         drop(state);
-        capture_clipboard_text(&handle);
+        if let Some(text) = clip.text {
+            capture_clipboard_text(&handle, text);
+        }
+        if let Some((format, data, pid)) = clip.image {
+            let source = image_clipboard::source(pid);
+            let at = crate::storage::now_ms();
+            if let Some(image) = images::Capture::prepare(format, data) {
+                let db = handle.state::<Db>();
+                let result = image.save(&mut db.0.lock().unwrap(), source.as_deref(), at);
+                if matches!(result, Ok(true)) {
+                    let _ = handle.emit("clipboard:images", ());
+                }
+            }
+        }
     });
 }
 
-fn capture_clipboard_text(app: &AppHandle) {
-    let Some(text) = read_clipboard_text() else {
-        return;
-    };
+fn capture_clipboard_text(app: &AppHandle, text: String) {
     if text.trim().is_empty() || text.chars().count() > MAX_ENTRY_CHARS {
         return;
     }
@@ -254,12 +274,24 @@ fn write_open_clipboard(text: &str) -> Result<(), String> {
     }
 }
 
-fn read_clipboard_text() -> Option<String> {
+struct Clip {
+    text: Option<String>,
+    image: Option<(images::Format, Vec<u8>, u32)>,
+}
+
+fn read_clipboard(include_image: bool) -> Option<Clip> {
     for _ in 0..OPEN_ATTEMPTS {
         if unsafe { OpenClipboard(None) }.is_ok() {
-            let text = read_open_clipboard();
+            let clip = Clip {
+                text: read_open_clipboard(),
+                image: if include_image {
+                    image_clipboard::read_open()
+                } else {
+                    None
+                },
+            };
             let _ = unsafe { CloseClipboard() };
-            return text;
+            return Some(clip);
         }
         thread::sleep(Duration::from_millis(OPEN_RETRY_DELAY_MS));
     }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { clearClipboardEntries } from "../../services/clipboard";
 import { useClipboardStore } from "../../stores/clipboard";
+import { useImageStore } from "../../stores/clipboardImages";
 import { useCalendarStore } from "../../stores/calendar";
 import { useUiStore } from "../../stores/ui";
 
@@ -14,7 +15,9 @@ export function ClearAllButton() {
   const clearClipboard = useClipboardStore((s) => s.clear);
   const clearCalendar = useCalendarStore((s) => s.clearEntries);
   const activeTab = useUiStore((s) => s.activeTab);
-  const clearLabel = activeTab === "clipboard" ? "ClipStack" : "Calendar";
+  const category = useClipboardStore((s) => s.category);
+  const images = activeTab === "clipboard" && category === "images";
+  const clearLabel = activeTab === "calendar" ? "Calendar" : images ? "Images" : "Text";
 
   useEffect(() => {
     return () => {
@@ -30,6 +33,8 @@ export function ClearAllButton() {
     }
   }, []);
 
+  useEffect(() => disarm(), [clearLabel, disarm]);
+
   const handleClick = useCallback(() => {
     if (!armed) {
       setArmed(true);
@@ -44,7 +49,9 @@ export function ClearAllButton() {
     setClearing(true);
     const clearActiveCategory = async () => {
       try {
-        if (activeTab === "clipboard") {
+        if (images) {
+          await useImageStore.getState().clear();
+        } else if (activeTab === "clipboard") {
           await clearClipboardEntries();
           clearClipboard();
         } else {
@@ -63,6 +70,7 @@ export function ClearAllButton() {
     clearCalendar,
     clearClipboard,
     disarm,
+    images,
   ]);
 
   return (

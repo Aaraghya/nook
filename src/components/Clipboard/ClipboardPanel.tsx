@@ -11,10 +11,13 @@ import { sortClipboardEntries, useClipboardStore } from "../../stores/clipboard"
 import { EmptyState } from "../common/EmptyState";
 import { IconButton } from "../common/IconButton";
 import { SearchInput } from "../common/SearchInput";
+import { ImageHistory } from "./ImageHistory";
 
 const COPY_FEEDBACK_MS = 1200;
 
 export function ClipboardPanel() {
+  const category = useClipboardStore((s) => s.category);
+  const setCategory = useClipboardStore((s) => s.setCategory);
   const entries = useClipboardStore((s) => s.entries);
   const [query, setQuery] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -80,12 +83,8 @@ export function ClipboardPanel() {
       .catch(() => undefined);
   };
 
-  return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
-      <header className="flex items-baseline justify-between">
-        <h2 className="text-[13px] font-semibold">Clipboard</h2>
-        <span className="text-[11px] text-ink-muted">ClipStack</span>
-      </header>
+  const renderText = () => (
+    <>
       <SearchInput
         value={query}
         onChange={setQuery}
@@ -95,7 +94,7 @@ export function ClipboardPanel() {
         <EmptyState
           icon={ClipboardList}
           title="No clips yet"
-          hint="Copy anything and it will land here, ready to paste again."
+          hint="Copy text and it will land here, ready to paste again."
         />
       ) : visibleEntries.length === 0 ? (
         <EmptyState
@@ -171,6 +170,28 @@ export function ClipboardPanel() {
           ))}
         </div>
       )}
+    </>
+  );
+
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-3">
+      <header className="flex items-center justify-between">
+        <h2 className="text-[13px] font-semibold">ClipStack</h2>
+        <div role="group" aria-label="Clipboard category" className="flex gap-0.5 rounded-full bg-elevated p-0.5">
+          {(["text", "images"] as const).map((value) => (
+            <button
+              type="button"
+              key={value}
+              aria-pressed={value === category}
+              onClick={() => setCategory(value)}
+              className="cursor-pointer rounded-full px-3 py-1 text-[11px] font-medium text-ink-muted outline-none hover:text-ink-secondary focus-visible:ring-1 focus-visible:ring-hairline-strong aria-pressed:bg-raised aria-pressed:text-ink"
+            >
+              {value === "text" ? "Text" : "Images"}
+            </button>
+          ))}
+        </div>
+      </header>
+      {category === "images" ? <ImageHistory /> : renderText()}
     </div>
   );
 }

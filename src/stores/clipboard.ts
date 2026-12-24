@@ -11,6 +11,8 @@ export function sortClipboardEntries(entries: ClipboardEntry[]): ClipboardEntry[
 }
 
 interface ClipboardStore {
+  category: "text" | "images";
+  setCategory: (category: ClipboardStore["category"]) => void;
   entries: ClipboardEntry[];
   applyEntries: (entries: ClipboardEntry[]) => void;
   applyNewEntry: (entry: ClipboardEntry) => void;
@@ -20,6 +22,8 @@ interface ClipboardStore {
 }
 
 export const useClipboardStore = create<ClipboardStore>((set) => ({
+  category: "text",
+  setCategory: (category) => set({ category }),
   entries: [],
   applyEntries: (entries) => set({ entries: sortClipboardEntries(entries) }),
   applyNewEntry: (entry) =>

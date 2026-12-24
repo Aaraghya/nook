@@ -47,3 +47,26 @@ export function deleteClipboardEntry(id: string): Promise<void> {
 export function clearClipboardEntries(): Promise<void> {
   return invoke("clipboard_clear");
 }
+
+export interface ImageClip {
+  id: number;
+  thumbnail: string;
+  width: number;
+  height: number;
+  source: string | null;
+  capturedAtMs: number;
+  pinned: boolean;
+}
+
+export const imageClips = {
+  list: () => invoke<ImageClip[]>("clipboard_images"),
+  subscribe: (refresh: () => void) => listen("clipboard:images", refresh),
+  preview: async (id: number) => {
+    const bytes = await invoke<ArrayBuffer>("clipboard_preview_image", { id });
+    return new Blob([bytes], { type: "image/png" });
+  },
+  copy: (id: number) => invoke<void>("clipboard_copy_image", { id }),
+  pin: (id: number) => invoke<void>("clipboard_pin_image", { id }),
+  remove: (id: number) => invoke<void>("clipboard_delete_image", { id }),
+  clear: () => invoke<void>("clipboard_clear_images"),
+};

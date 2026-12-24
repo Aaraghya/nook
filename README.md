@@ -6,7 +6,7 @@ i got tired of opening three different tabs to handle simple everyday tasks, so 
 
 ## what nook does
 
-- **clipstack** - clipboard history with search, pinning, and one-click copy-back
+- **clipstack** - searchable text history and a separate image history with previews, pinning, and one-click copy-back
 - **now playing** - see and control media playing on your pc
 - **calendar** - save up to 10 entries in natural language and open them in google calendar
 - **in-app updates** - check github releases and install a verified update when you're ready
@@ -55,6 +55,14 @@ extract the zip to any folder and run `nook.exe`. keep any included `WebView2Loa
 
 `latest.json` and the `.sig` files are for the updater. you don't need to download them yourself.
 
+## images in clipstack
+
+while nook is running, copy a picture or take a screenshot with win + shift + s. open clipstack and choose **images**. click a thumbnail to preview it, then press escape to return. use the copy button to paste the full-size image into another app. pin keeps an image from being evicted. delete removes that entry. the clear button applies only to the selected category, including its pins.
+
+nook accepts still png images and common 24-bit and 32-bit windows bitmaps. it keeps the original png when available and converts bitmaps to lossless png. copying back offers both png and a windows bitmap. the receiving app decides which format to paste. copying a file in explorer may only put a file path on the clipboard.
+
+image history holds up to 30 images or 64 mib of image and thumbnail data. each image can have up to 12 million pixels, 16,384 pixels per side and a 16 mib png. nook skips unsupported or oversized images. repeated copies of the same pixels share one entry. when space runs out, the oldest unpinned images go first. if pins leave too little room, nook skips the new image.
+
 ## your data and privacy
 nook does not require an account or sign-in.
 your calendar entries and clipstack history are stored locally at:
@@ -62,6 +70,10 @@ your calendar entries and clipstack history are stored locally at:
 ```text
 %appdata%\com.pocket.desktop\pocket.db
 ```
+
+clipstack checks for clipboard changes every half second. it only captures new images while running and skips images marked to exclude them from windows clipboard history. screenshots can include sensitive information. the local database stores full images (including any original png metadata), thumbnails, dimensions, capture times, pin status and, when available, the clipboard owner's app name. this may be the screenshot tool or browser. nook does not read tab titles, track browsing, take screenshots itself or send these images anywhere.
+
+history persists between sessions. the database is not separately encrypted. deleting an entry removes it from nook’s history. it does not erase the windows clipboard, copies in other apps or backups, and sqlite may retain unused space.
 
 downloading nook from github does not give anyone access to another user's entries.
 nook contacts github for release information and, if you accept an update, the installer. update requests contain no clipboard history or calendar entries. opening a calendar link sends the event details to google calendar.
