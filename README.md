@@ -6,7 +6,7 @@ i got tired of opening three different tabs to handle simple everyday tasks, so 
 
 ## what nook does
 
-- **clipstack** - searchable text history and a separate image history with previews, pinning, and one-click copy-back
+- **clipstack** - searchable text history with formatting, a separate image history, pinning, and one-click copy-back
 - **now playing** - see & control media playing on your pc
 - **calendar** - save up to 10 entries in natural language and open them in google calendar
 - **in-app updates** - check github releases and install a verified update when you're ready
@@ -53,6 +53,12 @@ the release page also includes three alternatives:
 
 extract the zip to any folder and run `nook.exe`. keep any included `WebView2Loader.dll` beside it. to stay portable, download the new zip for each update. choosing **install & restart** from a portable copy installs nook on the pc.
 
+## formatted text in clipstack
+
+copy text as usual. **text** shows one readable entry even when the source app supplies plain text, html and rich text format (rtf) together. search and pin work as before. click copy once to offer the available formats to the next app. word can keep bold, italics, links, colours and fonts. a plain-text editor gets the words alone.
+
+the source and destination apps decide which formatting is available. if the source omits plain text, nook tries to extract readable text from the html fragment or rtf. complex documents and older character encodings may lose detail in that fallback. the existing 100,000-character limit applies. nook skips individual formatted representations over 512 kib and keeps usable text. copying the same words again refreshes the stored formats without adding a second row. a plain copy does not strip formatting from a pinned entry.
+
 ## images in clipstack
 
 while nook is running, copy a picture or take a screenshot with win + shift + s. open clipstack and choose **images**. click a thumbnail to preview it, then press escape to return. use the copy button to paste the full-size image into another app. pin keeps an image from being evicted. delete removes that entry. the clear button applies only to the selected category, including its pins.
@@ -69,7 +75,9 @@ your calendar entries and clipstack history are stored locally at:
 %appdata%\com.pocket.desktop\pocket.db
 ```
 
-clipstack checks for clipboard changes every half second. it only captures new images while running and skips images marked to exclude them from windows clipboard history. screenshots can include sensitive information. the local database stores full images (including any original png metadata), thumbnails, dimensions, capture times, pin status and, when available, the clipboard owner's app name. this may be the screenshot tool or browser. nook does not read tab titles, track browsing, take screenshots itself or send these images anywhere.
+clipstack checks for clipboard changes every half second and skips copies marked to exclude them from windows clipboard history. the database stores plain text and the original supported html and rtf together. these formats may contain source urls, hidden text or document metadata beyond the visible selection. nook shows only plain text. it does not render the markup, run scripts, fetch linked resources or upload your clips. when you paste, the receiving app handles the original content. deleting an entry or clearing text also removes its stored formatting.
+
+nook only captures new images while running. screenshots can include sensitive information. the local database stores full images (including any original png metadata), thumbnails, dimensions, capture times, pin status and, when available, the clipboard owner's app name. this may be the screenshot tool or browser. nook does not read tab titles, track browsing, take screenshots itself or send these images anywhere.
 
 history persists between sessions. the database is not separately encrypted. deleting an entry removes it from nook’s history. it does not erase the windows clipboard, copies in other apps or backups, and sqlite may retain unused space.
 

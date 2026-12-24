@@ -1,27 +1,28 @@
 use std::sync::Mutex;
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use rusqlite::{Connection, Row};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
-use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL};
 use windows::Win32::System::DataExchange::{
-    CloseClipboard, EmptyClipboard, GetClipboardData, GetClipboardSequenceNumber,
-    IsClipboardFormatAvailable, OpenClipboard, SetClipboardData,
+    CloseClipboard, GetClipboardSequenceNumber, OpenClipboard,
 };
-use windows::Win32::System::Memory::{
-    GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE,
-};
+use windows::Win32::System::Threading::GetCurrentProcessId;
 
 use crate::storage::Db;
+use rich_text::{Formats, Snapshot};
 
-pub(crate) mod image_clipboard;
+#[cfg(test)]
+mod rich_tests;
+pub(crate) mod rich_text;
+mod rtf;
+
 pub(crate) mod images;
 mod pixels;
+pub(crate) mod win32;
 
 const CLIPBOARD_EVENT: &str = "clipboard:new";
-const CF_UNICODETEXT: u32 = 13;
 const HISTORY_CAP: usize = 100;
 const MAX_ENTRY_CHARS: usize = 100_000;
 const POLL_INTERVAL_MS: u64 = 500;
@@ -40,7 +41,6 @@ pub struct ClipboardEntry {
 pub struct ClipboardState {
     pub(crate) history: Mutex<Vec<ClipboardEntry>>,
     pub(crate) last_sequence: Mutex<u32>,
-    pub(crate) suppressed_content: Mutex<Option<String>>,
 }
 
 fn row_to_entry(row: &Row) -> rusqlite::Result<ClipboardEntry> {
@@ -83,31 +83,61 @@ pub fn load_entries(connection: &Connection) -> Result<Vec<ClipboardEntry>, Stri
     Ok(entries)
 }
 
-pub fn insert_entry(
+#[cfg(test)]
+fn insert_entry(connection: &Connection, content: &str, at: u64) -> Result<ClipboardEntry, String> {
+    store_text(connection, content, at, &Formats::default())
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "clip already stored".into())
+}
+
+// Keep text as the history identity. A second copy with different formatting
+// must not leave the old representation attached to the next paste.
+fn store_text(
     connection: &Connection,
     content: &str,
-    captured_at_ms: u64,
-) -> Result<ClipboardEntry, String> {
-    connection
-        .execute(
-            "DELETE FROM clipboard_entries WHERE pinned = 0 AND content = ?1",
-            rusqlite::params![content],
-        )
-        .map_err(|error| error.to_string())?;
-    connection
-        .execute(
-            "INSERT INTO clipboard_entries (content, captured_at_ms, pinned)
-             VALUES (?1, ?2, 0)",
-            rusqlite::params![content, captured_at_ms as i64],
-        )
-        .map_err(|error| error.to_string())?;
-    let id = connection.last_insert_rowid().to_string();
-    Ok(ClipboardEntry {
-        id,
-        content: content.to_string(),
-        captured_at_ms,
+    at: u64,
+    formats: &Formats,
+) -> rusqlite::Result<Option<ClipboardEntry>> {
+    use rusqlite::{params, OptionalExtension};
+    let tx = connection.unchecked_transaction()?;
+    let existing: Option<(i64,bool)> = tx.query_row(
+        "SELECT id,pinned FROM clipboard_entries WHERE content=?1 ORDER BY pinned DESC,id DESC LIMIT 1",
+        [content],|row|Ok((row.get(0)?,row.get(1)?))).optional()?;
+    if let Some((id, pinned)) = existing {
+        // Never demote a pin or drop its formatting on a plain-text re-copy.
+        if pinned && formats == &Formats::default() {
+            return Ok(None);
+        }
+        let latest = pinned || tx.query_row(
+            "SELECT id=?1 FROM clipboard_entries WHERE pinned=0 ORDER BY captured_at_ms DESC,id DESC LIMIT 1",
+            [id],|row|row.get::<_,bool>(0))?;
+        tx.execute("UPDATE clipboard_entries SET html=?1,rtf=?2 WHERE id=?3 AND (html IS NOT ?1 OR rtf IS NOT ?2)",
+                params![formats.html,formats.rtf,id])?;
+        if latest {
+            tx.commit()?;
+            return Ok(None);
+        }
+        tx.execute(
+            "UPDATE clipboard_entries SET captured_at_ms=?1 WHERE id=?2",
+            params![at as i64, id],
+        )?;
+    } else {
+        tx.execute(
+            "INSERT INTO clipboard_entries (content,captured_at_ms,html,rtf)
+                    VALUES (?1,?2,?3,?4)",
+            params![content, at as i64, formats.html, formats.rtf],
+        )?;
+    }
+    let id = existing
+        .map(|(id, _)| id)
+        .unwrap_or_else(|| tx.last_insert_rowid());
+    tx.commit()?;
+    Ok(Some(ClipboardEntry {
+        id: id.to_string(),
+        content: content.to_owned(),
+        captured_at_ms: at,
         pinned: false,
-    })
+    }))
 }
 
 pub fn set_entry_pinned(connection: &Connection, id: &str, pinned: bool) -> Result<(), String> {
@@ -152,7 +182,6 @@ pub fn init(app: &AppHandle) {
     app.manage(ClipboardState {
         history: Mutex::new(initial_history),
         last_sequence: Mutex::new(0),
-        suppressed_content: Mutex::new(None),
     });
     let handle = app.clone();
     // Leave the existing text startup behavior intact. Only capture images
@@ -172,11 +201,11 @@ pub fn init(app: &AppHandle) {
         *stored = sequence;
         drop(stored);
         drop(state);
-        if let Some(text) = clip.text {
-            capture_clipboard_text(&handle, text);
+        if let Some((text, formats)) = clip.text.and_then(Snapshot::resolve) {
+            capture_clipboard_text(&handle, text, formats);
         }
         if let Some((format, data, pid)) = clip.image {
-            let source = image_clipboard::source(pid);
+            let source = win32::source(pid);
             let at = crate::storage::now_ms();
             if let Some(image) = images::Capture::prepare(format, data) {
                 let db = handle.state::<Db>();
@@ -189,40 +218,12 @@ pub fn init(app: &AppHandle) {
     });
 }
 
-fn capture_clipboard_text(app: &AppHandle, text: String) {
-    if text.trim().is_empty() || text.chars().count() > MAX_ENTRY_CHARS {
-        return;
-    }
+fn capture_clipboard_text(app: &AppHandle, text: String, formats: Formats) {
     let state = app.state::<ClipboardState>();
-    {
-        let mut suppressed = state.suppressed_content.lock().unwrap();
-        if suppressed.as_deref() == Some(text.as_str()) {
-            *suppressed = None;
-            return;
-        }
-        *suppressed = None;
-    }
     let mut history = state.history.lock().unwrap();
-    if history
-        .iter()
-        .find(|entry| !entry.pinned)
-        .is_some_and(|entry| entry.content == text)
-    {
-        return;
-    }
-    if history
-        .iter()
-        .any(|entry| entry.pinned && entry.content == text)
-    {
-        return;
-    }
-    let captured_at_ms = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_millis() as u64)
-        .unwrap_or(0);
     let db = app.state::<Db>();
     let connection = db.0.lock().unwrap();
-    let Ok(entry) = insert_entry(&connection, &text, captured_at_ms) else {
+    let Ok(Some(entry)) = store_text(&connection, &text, crate::storage::now_ms(), &formats) else {
         return;
     };
     history.retain(|existing| existing.pinned || existing.content != text);
@@ -242,53 +243,18 @@ fn capture_clipboard_text(app: &AppHandle, text: String) {
     let _ = app.emit(CLIPBOARD_EVENT, &entry);
 }
 
-pub(crate) fn write_clipboard_text(text: &str) -> Result<(), String> {
-    unsafe { OpenClipboard(None) }.map_err(|error| error.to_string())?;
-    let result = write_open_clipboard(text);
-    let close_result = unsafe { CloseClipboard() };
-    result.and(close_result.map_err(|error| error.to_string()))
-}
-
-fn write_open_clipboard(text: &str) -> Result<(), String> {
-    unsafe { EmptyClipboard() }.map_err(|error| error.to_string())?;
-    let mut units: Vec<u16> = text.encode_utf16().collect();
-    units.push(0);
-    let byte_len = units.len() * 2;
-    let handle =
-        unsafe { GlobalAlloc(GMEM_MOVEABLE, byte_len) }.map_err(|error| error.to_string())?;
-    let pointer = unsafe { GlobalLock(handle) };
-    if pointer.is_null() {
-        let _ = unsafe { GlobalFree(Some(handle)) };
-        return Err("clipboard memory lock failed".to_string());
-    }
-    unsafe {
-        core::ptr::copy_nonoverlapping(units.as_ptr().cast::<u8>(), pointer.cast::<u8>(), byte_len);
-    }
-    let _ = unsafe { GlobalUnlock(handle) };
-    match unsafe { SetClipboardData(CF_UNICODETEXT, Some(HANDLE(handle.0))) } {
-        Ok(_) => Ok(()),
-        Err(error) => {
-            let _ = unsafe { GlobalFree(Some(handle)) };
-            Err(error.to_string())
-        }
-    }
-}
-
 struct Clip {
-    text: Option<String>,
+    text: Option<Snapshot>,
     image: Option<(images::Format, Vec<u8>, u32)>,
 }
 
 fn read_clipboard(include_image: bool) -> Option<Clip> {
     for _ in 0..OPEN_ATTEMPTS {
         if unsafe { OpenClipboard(None) }.is_ok() {
+            let owner = win32::capture_owner(unsafe { GetCurrentProcessId() });
             let clip = Clip {
-                text: read_open_clipboard(),
-                image: if include_image {
-                    image_clipboard::read_open()
-                } else {
-                    None
-                },
+                text: owner.map(|_| Snapshot::read_open()),
+                image: owner.filter(|_| include_image).and_then(win32::read_image),
             };
             let _ = unsafe { CloseClipboard() };
             return Some(clip);
@@ -298,42 +264,13 @@ fn read_clipboard(include_image: bool) -> Option<Clip> {
     None
 }
 
-fn read_open_clipboard() -> Option<String> {
-    if unsafe { IsClipboardFormatAvailable(CF_UNICODETEXT) }.is_err() {
-        return None;
-    }
-    let handle = unsafe { GetClipboardData(CF_UNICODETEXT) }.ok()?;
-    let global = HGLOBAL(handle.0);
-    let pointer = unsafe { GlobalLock(global) };
-    if pointer.is_null() {
-        return None;
-    }
-    let byte_count = unsafe { GlobalSize(global) };
-    let units = unsafe { core::slice::from_raw_parts(pointer as *const u16, byte_count / 2) };
-    let length = units
-        .iter()
-        .position(|unit| *unit == 0)
-        .unwrap_or(units.len());
-    let text = String::from_utf16_lossy(&units[..length]);
-    let _ = unsafe { GlobalUnlock(global) };
-    Some(text)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn setup_db() -> Connection {
         let conn = Connection::open_in_memory().unwrap();
-        conn.execute_batch(
-            "CREATE TABLE clipboard_entries (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                content TEXT NOT NULL,
-                captured_at_ms INTEGER NOT NULL,
-                pinned INTEGER NOT NULL DEFAULT 0
-            );",
-        )
-        .unwrap();
+        crate::storage::init_schema(&conn).unwrap();
         conn
     }
 

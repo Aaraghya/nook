@@ -17,7 +17,9 @@ CREATE TABLE IF NOT EXISTS clipboard_entries (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     content TEXT NOT NULL,
     captured_at_ms INTEGER NOT NULL,
-    pinned INTEGER NOT NULL DEFAULT 0
+    pinned INTEGER NOT NULL DEFAULT 0,
+    html BLOB,
+    rtf BLOB
 );
 CREATE TABLE IF NOT EXISTS clipboard_images (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -47,10 +49,20 @@ pub fn init(app: &AppHandle) -> Result<Connection, String> {
     std::fs::create_dir_all(&dir).map_err(|error| format!("data dir create failed: {error}"))?;
     let connection = Connection::open(dir.join("pocket.db"))
         .map_err(|error| format!("database open failed: {error}"))?;
-    connection
-        .execute_batch(SCHEMA)
-        .map_err(|error| format!("schema init failed: {error}"))?;
+    init_schema(&connection).map_err(|error| format!("schema init failed: {error}"))?;
     Ok(connection)
+}
+
+pub(crate) fn init_schema(connection: &Connection) -> rusqlite::Result<()> {
+    connection.execute_batch(SCHEMA)?;
+    for column in ["html", "rtf"] {
+        if !connection.column_exists(None, "clipboard_entries", column)? {
+            connection.execute_batch(&format!(
+                "ALTER TABLE clipboard_entries ADD COLUMN {column} BLOB"
+            ))?;
+        }
+    }
+    Ok(())
 }
 
 pub fn now_ms() -> u64 {

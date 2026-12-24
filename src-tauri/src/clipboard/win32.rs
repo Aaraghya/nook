@@ -13,7 +13,7 @@ use windows::Win32::{
         },
         Memory::{GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE, GMEM_ZEROINIT},
         Threading::{
-            GetCurrentProcessId, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_FORMAT,
+            OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_FORMAT,
             PROCESS_QUERY_LIMITED_INFORMATION,
         },
     },
@@ -33,7 +33,7 @@ fn available(format: u32) -> bool {
     format != 0 && unsafe { IsClipboardFormatAvailable(format) }.is_ok()
 }
 
-fn read_bytes(format: u32, limit: usize) -> Option<Vec<u8>> {
+pub(super) fn read_bytes(format: u32, limit: usize) -> Option<Vec<u8>> {
     if !available(format) {
         return None;
     }
@@ -61,16 +61,7 @@ fn should_capture(owner: u32, current: u32, excluded: bool, history_allowed: boo
     owner != current && !excluded && history_allowed
 }
 
-// Called only while the existing clipboard monitor holds OpenClipboard.
-// Windows synthesizes packed DIB data for native CF_BITMAP copies.
-pub(super) fn read_open() -> Option<(Format, Vec<u8>, u32)> {
-    read_open_for(unsafe { GetCurrentProcessId() })
-}
-
-fn read_open_for(current: u32) -> Option<(Format, Vec<u8>, u32)> {
-    if !available(*PNG) && !available(CF_DIBV5) && !available(CF_DIB) {
-        return None;
-    }
+pub(super) fn capture_owner(current: u32) -> Option<u32> {
     let mut pid = 0;
     unsafe {
         if let Ok(hwnd) = GetClipboardOwner() {
@@ -79,9 +70,12 @@ fn read_open_for(current: u32) -> Option<(Format, Vec<u8>, u32)> {
     }
     let allowed = !available(*ALLOW_HISTORY)
         || read_bytes(*ALLOW_HISTORY, 64).is_some_and(|b| b.starts_with(&1u32.to_le_bytes()));
-    if !should_capture(pid, current, available(*EXCLUDE), allowed) {
-        return None;
-    }
+    should_capture(pid, current, available(*EXCLUDE), allowed).then_some(pid)
+}
+
+// Called only while the monitor holds OpenClipboard. Windows synthesizes
+// packed DIB data for native CF_BITMAP copies.
+pub(super) fn read_image(pid: u32) -> Option<(Format, Vec<u8>, u32)> {
     if let Some(data) = read_bytes(*PNG, MAX_PNG) {
         if data.starts_with(b"\x89PNG\r\n\x1a\n") {
             return Some((Format::Png, data, pid));
@@ -122,7 +116,7 @@ pub(super) fn source(pid: u32) -> Option<String> {
 }
 
 // Windows takes ownership only on successful SetClipboardData.
-struct Block {
+pub(super) struct Block {
     handle: HGLOBAL,
 }
 impl Drop for Block {
@@ -133,7 +127,7 @@ impl Drop for Block {
     }
 }
 impl Block {
-    fn new(data: &[u8]) -> windows::core::Result<Self> {
+    pub(super) fn new(data: &[u8]) -> windows::core::Result<Self> {
         unsafe {
             let block = Self {
                 handle: GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, data.len())?,
@@ -147,7 +141,7 @@ impl Block {
             Ok(block)
         }
     }
-    fn publish(self, format: u32) -> windows::core::Result<()> {
+    pub(super) fn publish(self, format: u32) -> windows::core::Result<()> {
         unsafe {
             SetClipboardData(format, Some(HANDLE(self.handle.0)))?;
         }
@@ -182,6 +176,11 @@ pub fn write(owner: HWND, png: Vec<u8>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use windows::Win32::System::Threading::GetCurrentProcessId;
+
+    fn read_open_for(pid: u32) -> Option<(Format, Vec<u8>, u32)> {
+        read_image(capture_owner(pid)?)
+    }
 
     #[test]
     fn windows_memory_blocks_preserve_pixels_and_enforce_read_limits() {
@@ -263,7 +262,7 @@ mod tests {
             let png = pixels.png().unwrap();
             write(hwnd, png.clone()).unwrap();
             OpenClipboard(Some(hwnd)).unwrap();
-            assert!(read_open().is_none());
+            assert!(read_open_for(GetCurrentProcessId()).is_none());
             let (format, bytes, pid) = read_open_for(0).unwrap();
             assert!(matches!(format, Format::Png));
             assert!(bytes.starts_with(&png));

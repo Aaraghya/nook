@@ -1,10 +1,10 @@
 use tauri::State;
 
 use crate::clipboard::{
-    clear_stored_entries, delete_stored_entry, set_entry_pinned, sort_history,
-    write_clipboard_text, ClipboardEntry, ClipboardState,
+    clear_stored_entries, delete_stored_entry, set_entry_pinned, sort_history, ClipboardEntry,
+    ClipboardState,
 };
-use crate::clipboard::{image_clipboard, images};
+use crate::clipboard::{images, rich_text::Formats, win32};
 use crate::storage::Db;
 
 #[tauri::command]
@@ -15,7 +15,12 @@ pub fn clipboard_get_entries(state: State<ClipboardState>) -> Vec<ClipboardEntry
 }
 
 #[tauri::command]
-pub fn clipboard_copy(state: State<ClipboardState>, id: String) -> Result<(), String> {
+pub fn clipboard_copy(
+    window: tauri::WebviewWindow,
+    db: State<Db>,
+    state: State<ClipboardState>,
+    id: String,
+) -> Result<(), String> {
     let entry = state
         .history
         .lock()
@@ -26,12 +31,9 @@ pub fn clipboard_copy(state: State<ClipboardState>, id: String) -> Result<(), St
     let Some(entry) = entry else {
         return Err("clip not found".to_string());
     };
-    *state.suppressed_content.lock().unwrap() = Some(entry.content.clone());
-    if let Err(error) = write_clipboard_text(&entry.content) {
-        *state.suppressed_content.lock().unwrap() = None;
-        return Err(error);
-    }
-    Ok(())
+    let formats = Formats::load(&db.0.lock().unwrap(), &id).map_err(|e| e.to_string())?;
+    let owner = window.hwnd().map_err(|e| e.to_string())?;
+    formats.write(windows::Win32::Foundation::HWND(owner.0), &entry.content)
 }
 
 #[tauri::command]
@@ -101,7 +103,7 @@ pub async fn clipboard_copy_image(
     let owner = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
     let png = images::original(&db.0.lock().unwrap(), id).map_err(|_| "Image unavailable.")?;
     tauri::async_runtime::spawn_blocking(move || {
-        image_clipboard::write(windows::Win32::Foundation::HWND(owner as _), png)
+        win32::write(windows::Win32::Foundation::HWND(owner as _), png)
     })
     .await
     .map_err(|e| e.to_string())?
