@@ -26,7 +26,7 @@ calendar shortcuts apply when the calendar panel is focused.
 
 [download nook.exe for windows x64](https://github.com/Aaraghya/nook/releases/latest/download/nook.exe). just open the file and follow the prompts.
 
-**using v0.4.0 or earlier? install v0.5.0 manually once when it’s released.** older versions have no updater. after that, nook checks github when it starts. the down-arrow button in the title bar checks again. choose **later** to keep working or **install & restart** to download and verify the update, close nook and reopen it after installation.
+**using v0.4.0 or earlier? install v0.6.0 manually once.** older versions have no updater. after that, nook checks github when it starts. the down-arrow button in the title bar checks again. choose **later** to keep working or **install & restart** to download and verify the update, close nook and reopen it after installation.
 
 ## installing nook on windows
 
@@ -34,7 +34,7 @@ calendar shortcuts apply when the calendar panel is focused.
 2. scroll down to the **assets** section.
 3. download `nook.exe`.
 4. open the downloaded installer from your browser's downloads list or from your windows downloads folder.
-5. if windows displays a security warning, confirm that the file came from the official nook github releases page. nook is currently unsigned, so windows may display a smartscreen warning.
+5. if windows displays a security warning, confirm that the file came from the official nook github releases page. the installers have no windows publisher certificate, so windows may display a smartscreen warning. nook verifies in-app updates using a separate signature.
 6. if you trust the download, select **more info**, then select **run anyway**.
 7. follow the installation prompts.
 8. once installation is complete, launch nook from the start menu or desktop shortcut if one was created.
@@ -47,9 +47,9 @@ ctrl + shift + n
 ## alternative downloads
 
 the release page also includes three alternatives:
-- `Nook_0.5.0_x64-setup.exe` - a smaller installer that downloads webview2 if needed
-- `Nook_0.5.0_x64_en-US.msi` - an msi installer for users or environments that prefer windows installer packages
-- `Nook_0.5.0_x64-portable.zip` - a portable version for pcs with the webview2 runtime already installed
+- `Nook_0.6.0_x64-setup.exe` - a smaller installer that downloads webview2 if needed
+- `Nook_0.6.0_x64_en-US.msi` - an msi installer for users or environments that prefer windows installer packages
+- `Nook_0.6.0_x64-portable.zip` - a portable version for pcs with the webview2 runtime already installed
 
 extract the zip to any folder and run `nook.exe`. keep any included `WebView2Loader.dll` beside it. to stay portable, download the new zip for each update. choosing **install & restart** from a portable copy installs nook on the pc.
 

@@ -201,6 +201,61 @@ mod tests {
         assert!(source(unsafe { GetCurrentProcessId() }).is_some());
     }
 
+    // An external Windows application must first copy the exact 2x2 RGB
+    // fixture. Never replace unrelated clipboard data on an ordinary run.
+    #[test]
+    #[ignore = "requires an explicit live Windows clipboard fixture"]
+    fn live_image_clipboard() {
+        use super::super::{images, read_clipboard};
+        use windows::Win32::System::DataExchange::GetClipboardSequenceNumber;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DestroyWindow, HWND_MESSAGE, WINDOW_EX_STYLE, WINDOW_STYLE,
+        };
+        assert_eq!(
+            std::env::var("NOOK_TEST_CLIPBOARD").as_deref(),
+            Ok("image-fixture")
+        );
+        let sequence = unsafe { GetClipboardSequenceNumber() };
+        let (format, bytes, _) = read_clipboard(true).unwrap().image.unwrap();
+        let capture = images::Capture::prepare(format, bytes).unwrap();
+        let mut db = rusqlite::Connection::open_in_memory().unwrap();
+        crate::storage::init_schema(&db).unwrap();
+        assert!(capture.save(&mut db, None, 1).unwrap());
+        let png = images::original(&db, 1).unwrap();
+        let pixels = Pixels::from_png(&png).unwrap();
+        assert!((pixels.width, pixels.height) == (2, 2));
+        assert!(
+            pixels.rgba == [255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255]
+        );
+        unsafe {
+            let hwnd = CreateWindowExW(
+                WINDOW_EX_STYLE::default(),
+                w!("STATIC"),
+                w!("NookImageTest"),
+                WINDOW_STYLE::default(),
+                0,
+                0,
+                0,
+                0,
+                Some(HWND_MESSAGE),
+                None,
+                None,
+                None,
+            )
+            .unwrap();
+            assert_eq!(sequence, GetClipboardSequenceNumber());
+            write(hwnd, png.clone()).unwrap();
+            assert!(read_clipboard(true).unwrap().image.is_none());
+            OpenClipboard(Some(hwnd)).unwrap();
+            let original = read_bytes(*PNG, MAX_PNG);
+            let dib = read_bytes(CF_DIBV5, MAX_DIB);
+            CloseClipboard().unwrap();
+            DestroyWindow(hwnd).unwrap();
+            assert!(original.unwrap().starts_with(&png));
+            assert_eq!(Pixels::from_dib(&dib.unwrap()).unwrap().rgba, pixels.rgba);
+        }
+    }
+
     // Run this test alone in a fresh test process. A new noninteractive
     // window station owns its own clipboard. Never fall back to the user's.
     #[test]

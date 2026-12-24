@@ -140,6 +140,18 @@ impl Pixels {
         offset = offset.checked_add((field(32)? as usize).checked_mul(4)?)?;
         let bpp = bits as usize / 8;
         let stride = (width * bpp + 3) & !3;
+        // When synthesizing DIBV5 from a 40-byte BI_BITFIELDS DIB, Windows
+        // can retain the original three masks after the expanded V5 header.
+        // Require both the exact extra length and matching masks so real
+        // red/green/blue pixels in a normal bitmap are never skipped.
+        if header == 124
+            && compression == 3
+            && offset == header
+            && data.len() == header + 12 + stride * height
+            && data[header..header + 12] == data[40..52]
+        {
+            offset += 12;
+        }
         let rows = data.get(offset..)?.get(..stride * height)?;
         let mut rgba = Vec::with_capacity(width * height * 4);
         for y in 0..height {

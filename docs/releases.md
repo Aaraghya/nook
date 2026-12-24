@@ -1,8 +1,8 @@
 # Preparing a Windows release
 
-Nook uses the [Tauri 2 updater](https://v2.tauri.app/plugin/updater/) and public GitHub Releases. The app reads [latest.json](https://github.com/Aaraghya/nook/releases/latest/download/latest.json) over HTTPS. Drafts are invisible to this endpoint. Until v0.5.0 is published, the latest public release has no manifest and a manual check can report an error.
+Nook uses the [Tauri 2 updater](https://v2.tauri.app/plugin/updater/) and public GitHub Releases. The app reads [latest.json](https://github.com/Aaraghya/nook/releases/latest/download/latest.json) over HTTPS. Drafts are invisible to this endpoint.
 
-**Users on v0.4.0 or earlier must install v0.5.0 manually once.** Subsequent releases appear in Nook at startup or when the user checks from the title bar. The user chooses **Install & restart** before Nook downloads the package and hands it to Windows. Choosing **Later** leaves the current version running. An update from the portable ZIP installs Nook. Users who want to stay portable should download the next ZIP manually.
+**Users on v0.4.0 or earlier must install v0.6.0 manually once.** Subsequent releases appear in Nook at startup or when the user checks from the title bar. The user chooses **Install & restart** before Nook downloads the package and hands it to Windows. Choosing **Later** leaves the current version running. An update from the portable ZIP installs Nook. Users who want to stay portable should download the next ZIP manually.
 
 ## Signing identity
 
@@ -47,9 +47,15 @@ The default target is MSVC. For the GNU toolchain, set `$env:RUSTUP_TOOLCHAIN = 
 
 The script builds without a secret, reads the DPAPI key for signing, then clears signing variables. Alternatively run `-Stage Build` first, inject `TAURI_SIGNING_PRIVATE_KEY` from your secret manager into a new process for `-Stage Bundle` only and supply `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if the Tauri key has a passphrase. Keep the two stages on the same reviewed commit and machine. Signing uses `tauri.updater.conf.json`. Normal developer builds need no private key.
 
+## Windows clipboard verification
+
+The regular Rust suite uses in-memory databases and bitmap fixtures. The optional `private_windows_clipboard` test creates a separate window station. Windows may deny that test permission to create a named station (error 5). Nook uses the ordinary desktop clipboard and never needs to create a window station. Do not elevate the app for this test.
+
+For a live check on a test desktop, copy an opaque 2×2 bitmap from another process with red and lime on the top row and blue and white on the bottom row. Set `NOOK_TEST_CLIPBOARD=image-fixture` for the test process and run `cargo test --release --locked --manifest-path src-tauri/Cargo.toml --lib -- --ignored live_image_clipboard --test-threads=1`. This replaces the fixture on the real clipboard and can add it to history. Check the result in another image editor. The test checks all four pixels, storage, PNG and bitmap copy-back, and suppression of Nook’s own copy.
+
 ## GitHub Actions
 
-After review, add the workflow to main and create a protected [GitHub Actions environment](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets) named `nook-release`. Limit deployments to main, require review, and restrict who can change the workflow. Use environment secrets. Set `TAURI_SIGNING_PRIVATE_KEY` to the original Tauri key contents, never the DPAPI ciphertext or a file path. Only set `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` for a passphrase-protected Tauri key.
+Keep the release workflow on main and use a protected [GitHub Actions environment](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets) named `nook-release`. Limit deployments to main, require review, and restrict who can change the workflow. Use environment secrets. Set `TAURI_SIGNING_PRIVATE_KEY` to the original Tauri key contents, never the DPAPI ciphertext or a file path. Only set `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` for a passphrase-protected Tauri key.
 
 To provision the existing DPAPI key from the original Windows account after approval, authenticate the GitHub CLI and pipe the value to its standard input:
 
@@ -66,12 +72,12 @@ Run **Prepare Windows release files** manually on main. The workflow only needs 
 
 ## Review and publication
 
-Use only a successful build. Each run creates a new folder such as `src-tauri/target/v0.5.0`. Move a failed or previous draft aside before rebuilding. Check the seven files individually:
+Use only a successful build. Each run creates a new folder such as `src-tauri/target/v0.6.0`. Move a failed or previous draft aside before rebuilding. Check the seven files individually:
 
 - `nook.exe` is the standalone offline installer. It includes the WebView2 runtime installer.
-- `Nook_0.5.0_x64-setup.exe` and its `.sig` serve the default Windows x64 update.
-- `Nook_0.5.0_x64_en-US.msi` and its `.sig` serve the Windows x64 MSI update.
-- `Nook_0.5.0_x64-portable.zip` is for manual extraction.
+- `Nook_0.6.0_x64-setup.exe` and its `.sig` serve the default Windows x64 update.
+- `Nook_0.6.0_x64_en-US.msi` and its `.sig` serve the Windows x64 MSI update.
+- `Nook_0.6.0_x64-portable.zip` is for manual extraction.
 - `latest.json` contains the version, notes, versioned HTTPS URLs and signature **contents**. It must point to the exact signed installers. Never substitute the offline installer for the smaller setup file.
 
 The native verifier checks the actual files with Tauri, including rejection of altered bytes and a falsely advertised version. The updater also validates the repository and installer name. It requires version-bound signatures, rejects downgrades and skips prereleases. The Rust side handles the plugin, so the webview never needs a general updater or process permission.
@@ -84,4 +90,4 @@ $files = (Get-ChildItem "src-tauri/target/v$version" -File).FullName
 gh release create "v$version" --repo Aaraghya/nook --target (git rev-parse HEAD) --draft --title "Nook v$version" --notes-file RELEASE_NOTES.md @files
 ```
 
-Review GitHub's asset IDs, names, sizes and SHA-256 digests against the local files. Only after approval publish as the latest stable release. Confirm the public metadata link above returns JSON and each installer URL downloads the correct bytes anonymously. For the next version, test **Later**, installation, restart, the hotkey and existing local data on a Windows test PC running v0.5.0. A draft cannot exercise the public upgrade path.
+Review GitHub's asset IDs, names, sizes and SHA-256 digests against the local files. Only after approval publish as the latest stable release. Confirm the public metadata link above returns JSON and each installer URL downloads the correct bytes anonymously. For v0.6.0, test **Later**, installation, restart, the hotkey and existing local data on a Windows test PC running v0.5.0. A draft cannot exercise the public upgrade path.

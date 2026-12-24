@@ -74,6 +74,21 @@ fn png_and_dib_v5_preserve_orientation_color_and_alpha() {
 }
 
 #[test]
+fn synthesized_v5_with_repeated_rgb_masks_preserves_all_pixels() {
+    let original = sample(42);
+    let mut dib = original.dib_v5();
+    let masks = dib[40..52].to_vec();
+    dib.splice(124..124, masks.clone());
+    assert_eq!(Pixels::from_dib(&dib).unwrap().rgba, original.rgba);
+
+    let mut normal = original.dib_v5();
+    normal[124..136].copy_from_slice(&masks);
+    let expected = Pixels::from_dib(&normal).unwrap();
+    assert_eq!(&expected.rgba[8..12], &[255, 0, 0, 0]);
+    assert_eq!(&expected.rgba[12..16], &[0, 255, 0, 0]);
+}
+
+#[test]
 fn top_down_padded_24_bit_and_opaque_32_bit_windows_bitmaps() {
     let mut dib = vec![0; 40];
     dib[0] = 40;
