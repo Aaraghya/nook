@@ -2,12 +2,12 @@
 
 nook is a lightweight windows desktop companion for the small tasks you do most while using your computer.
 
-i got tired of opening three different tabs to handle simple everyday tasks, so i made nook instead. it's also my experiment with rust as i learn and build with a new programming language.
+i got tired of opening three different tabs to handle simple everyday tasks, so i made nook instead. it's also my experiment with rust as i learn & build with a new programming language.
 
 ## what nook does
 
 - **clipstack** - searchable text history and a separate image history with previews, pinning, and one-click copy-back
-- **now playing** - see and control media playing on your pc
+- **now playing** - see & control media playing on your pc
 - **calendar** - save up to 10 entries in natural language and open them in google calendar
 - **in-app updates** - check github releases and install a verified update when you're ready
 - **local sqlite storage** - calendar and clipstack stay on your machine
@@ -52,8 +52,6 @@ the release page also includes three alternatives:
 - `Nook_0.5.0_x64-portable.zip` - a portable version for pcs with the webview2 runtime already installed
 
 extract the zip to any folder and run `nook.exe`. keep any included `WebView2Loader.dll` beside it. to stay portable, download the new zip for each update. choosing **install & restart** from a portable copy installs nook on the pc.
-
-`latest.json` and the `.sig` files are for the updater. you don't need to download them yourself.
 
 ## images in clipstack
 
