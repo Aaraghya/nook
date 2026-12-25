@@ -2,6 +2,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Minus, Pocket as PocketGlyph, X } from "lucide-react";
 import { IconButton } from "./IconButton";
 import { UpdateButton } from "./UpdateNotice";
+import { CaptureControls } from "./CaptureControls";
 
 const appWindow = getCurrentWindow();
 
@@ -29,6 +30,7 @@ export function TitleBar() {
       </div>
 
       <div className="flex items-center gap-1 pr-2">
+        <CaptureControls />
         <UpdateButton />
         <IconButton
           label="Minimize"

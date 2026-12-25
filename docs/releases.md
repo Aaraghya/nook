@@ -2,7 +2,7 @@
 
 Nook uses the [Tauri 2 updater](https://v2.tauri.app/plugin/updater/) and public GitHub Releases. The app reads [latest.json](https://github.com/Aaraghya/nook/releases/latest/download/latest.json) over HTTPS. Drafts are invisible to this endpoint. Always bump the patch version for a fix. Installed clients only offer strictly newer stable versions.
 
-**Users on v0.4.0 or earlier must install v0.6.1 manually once.** Subsequent releases appear in Nook at startup or when the user checks from the title bar. The user chooses **Install & restart** before Nook downloads the package and hands it to Windows. Choosing **Later** leaves the current version running. An update from the portable ZIP installs Nook. Users who want to stay portable should download the next ZIP manually.
+**Users on v0.4.0 or earlier must install v0.6.2 manually once.** Subsequent releases appear in Nook at startup or when the user checks from the title bar. The user chooses **Install & restart** before Nook downloads the package and hands it to Windows. Choosing **Later** leaves the current version running. An update from the portable ZIP installs Nook. Users who want to stay portable should download the next ZIP manually.
 
 ## Signing identity
 
@@ -72,12 +72,12 @@ Run **Prepare Windows release files** manually on main. The workflow only needs 
 
 ## Review and publication
 
-Use only a successful build. Each run creates a new folder such as `src-tauri/target/v0.6.1`. Move a failed or previous draft aside before rebuilding. Check the seven files individually:
+Use only a successful build. Each run creates a new folder such as `src-tauri/target/v0.6.2`. Move a failed or previous draft aside before rebuilding. Check the seven files individually:
 
 - `nook.exe` is the standalone offline installer. It includes the WebView2 runtime installer.
-- `Nook_0.6.1_x64-setup.exe` and its `.sig` serve the default Windows x64 update.
-- `Nook_0.6.1_x64_en-US.msi` and its `.sig` serve the Windows x64 MSI update.
-- `Nook_0.6.1_x64-portable.zip` is for manual extraction.
+- `Nook_0.6.2_x64-setup.exe` and its `.sig` serve the default Windows x64 update.
+- `Nook_0.6.2_x64_en-US.msi` and its `.sig` serve the Windows x64 MSI update.
+- `Nook_0.6.2_x64-portable.zip` is for manual extraction.
 - `latest.json` contains the version, notes, versioned HTTPS URLs and signature **contents**. It must point to the exact signed installers. Never substitute the offline installer for the smaller setup file.
 
 The native verifier checks the actual files with Tauri, including rejection of altered bytes and a falsely advertised version. The updater also validates the repository and installer name. It requires version-bound signatures, rejects downgrades and skips prereleases. The Rust side handles the plugin, so the webview never needs a general updater or process permission.
@@ -90,4 +90,4 @@ $files = (Get-ChildItem "src-tauri/target/v$version" -File).FullName
 gh release create "v$version" --repo Aaraghya/nook --target (git rev-parse HEAD) --draft --title "Nook v$version" --notes-file RELEASE_NOTES.md @files
 ```
 
-Review GitHub's asset IDs, names, sizes and SHA-256 digests against the local files. Only after approval publish as the latest stable release. Confirm the public metadata link above returns JSON and each installer URL downloads the correct bytes anonymously. For v0.6.1, test **Later**, installation, restart, the hotkey and existing local data on a Windows test PC running the original v0.6.0. A draft cannot exercise the public upgrade path.
+Review GitHub's asset IDs, names, sizes and SHA-256 digests against the local files. Only after approval publish as the latest stable release. Confirm the public metadata link above returns JSON and each installer URL downloads the correct bytes anonymously. For v0.6.2, test **Later**, installation, restart, the hotkey and existing local data on a Windows test PC running v0.6.1. A draft cannot exercise the public upgrade path.

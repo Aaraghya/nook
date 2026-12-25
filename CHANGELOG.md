@@ -2,6 +2,11 @@
 
 Dates are GitHub publication dates in UTC.
 
+## [v0.6.2](https://github.com/Aaraghya/nook/releases/tag/v0.6.2) · 2026-12-25
+
+- Pause or resume clipboard capture from the title bar, tray or a configurable global shortcut. Capture stays paused across restarts and skips anything copied during the pause.
+- Search images by saved window title, tab title or app name.
+
 ## [v0.6.1](https://github.com/Aaraghya/nook/releases/tag/v0.6.1) · 2026-12-25
 
 - Delivered image source labels through the updater to everyone on the original v0.6.0 build.

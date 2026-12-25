@@ -23,8 +23,8 @@ jobs:
       - run: rustup update stable
       - run: npm ci
       - run: npm test
-      - run: cargo test --manifest-path src-tauri/Cargo.toml --release --locked
       - run: ./scripts/Build-Release.ps1 -Stage Build
+      - run: cargo test --manifest-path src-tauri/Cargo.toml --release --locked --target x86_64-pc-windows-msvc
       - name: Sign installers and verify the update manifest
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}

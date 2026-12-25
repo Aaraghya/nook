@@ -5,7 +5,8 @@ param(
     [ValidateSet('All', 'Build', 'Bundle')]
     [string]$Stage = 'All',
     [ValidateSet('x86_64-pc-windows-msvc', 'x86_64-pc-windows-gnu')]
-    [string]$Target = 'x86_64-pc-windows-msvc'
+    [string]$Target = 'x86_64-pc-windows-msvc',
+    [switch]$Review
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -16,7 +17,7 @@ if ($version -notmatch '^\d+\.\d+\.\d+$' -or (Get-Content package.json -Raw | Co
 }
 $targetRoot = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { 'src-tauri/target' }
 $release = Join-Path $targetRoot "$Target/release"
-$assets = "src-tauri/target/v$version"
+$assets = if ($Review) { "src-tauri/target/review/v$version" } else { "src-tauri/target/v$version" }
 $cli = 'node_modules/@tauri-apps/cli/tauri.js'
 
 function Invoke-NookTauri {

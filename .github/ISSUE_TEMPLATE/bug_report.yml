@@ -28,7 +28,7 @@ body:
     id: nook-version
     attributes:
       label: Nook version
-      placeholder: e.g. v0.6.1
+      placeholder: e.g. v0.6.2
     validations:
       required: true
   - type: input

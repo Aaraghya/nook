@@ -14,10 +14,33 @@ const GLOBAL_SHORTCUT: &str = "Ctrl+Shift+N";
 const MAIN_WINDOW: &str = "main";
 const TASKBAR_MARGIN: i32 = 12;
 
+struct CaptureToggle(MenuItem<Wry>);
+
+pub(crate) fn show_capture_state(app: &AppHandle, paused: bool) {
+    if let Some(item) = app.try_state::<CaptureToggle>() {
+        let _ = item.0.set_text(if paused {
+            "Capture paused - Resume"
+        } else {
+            "Pause clipboard capture"
+        });
+    }
+    if let Some(tray) = app.tray_by_id("nook-tray") {
+        let _ = tray.set_tooltip(Some(if paused {
+            "Nook - Clipboard capture paused"
+        } else {
+            "Nook"
+        }));
+    }
+}
+
 struct AutostartToggle(CheckMenuItem<Wry>);
 
 pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     build_tray(app.handle())?;
+    show_capture_state(
+        app.handle(),
+        crate::clipboard::capture::capture_status(app.handle().clone()).paused,
+    );
     ensure_watcher();
     register_shortcut(app.handle());
     dock_main_window(app.handle());
@@ -132,8 +155,16 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     )?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&toggle, &autostart, &separator, &quit])?;
+    let capture = MenuItem::with_id(
+        app,
+        "capture",
+        "Pause clipboard capture",
+        true,
+        None::<&str>,
+    )?;
+    let menu = Menu::with_items(app, &[&toggle, &capture, &autostart, &separator, &quit])?;
 
+    app.manage(CaptureToggle(capture));
     app.manage(AutostartToggle(autostart));
 
     let mut builder = TrayIconBuilder::with_id("nook-tray")
@@ -142,6 +173,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "toggle" => show_main(app),
+            "capture" => crate::clipboard::capture::toggle_from_system(app),
             "autostart" => toggle_autostart(app),
             "quit" => app.exit(0),
             _ => {}

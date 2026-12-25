@@ -47,6 +47,9 @@ pub fn run() {
             commands::music::music_play_pause,
             commands::music::music_next,
             commands::music::music_previous,
+            clipboard::capture::capture_status,
+            clipboard::capture::toggle_capture,
+            clipboard::capture::set_capture_shortcut,
             commands::clipboard::clipboard_get_entries,
             commands::clipboard::clipboard_copy,
             commands::clipboard::clipboard_toggle_pin,
@@ -67,6 +70,7 @@ pub fn run() {
         .setup(|app| {
             let connection = storage::init(app.handle())?;
             app.manage(storage::Db(std::sync::Mutex::new(connection)));
+            clipboard::capture::init(app.handle())?;
             system::setup(app)?;
             music::init(app.handle());
             clipboard::init(app.handle());

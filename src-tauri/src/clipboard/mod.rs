@@ -18,6 +18,7 @@ mod rich_tests;
 pub(crate) mod rich_text;
 mod rtf;
 
+pub(crate) mod capture;
 mod image_source;
 pub(crate) mod images;
 mod pixels;
@@ -41,7 +42,6 @@ pub struct ClipboardEntry {
 
 pub struct ClipboardState {
     pub(crate) history: Mutex<Vec<ClipboardEntry>>,
-    pub(crate) last_sequence: Mutex<u32>,
 }
 
 fn row_to_entry(row: &Row) -> rusqlite::Result<ClipboardEntry> {
@@ -182,40 +182,58 @@ pub fn init(app: &AppHandle) {
     };
     app.manage(ClipboardState {
         history: Mutex::new(initial_history),
-        last_sequence: Mutex::new(0),
     });
     let handle = app.clone();
-    // Leave the existing text startup behavior intact. Only capture images
-    // copied after the monitor starts, so a deleted clip stays deleted.
-    let initial_sequence = unsafe { GetClipboardSequenceNumber() };
-    thread::spawn(move || monitor(handle, initial_sequence));
+    thread::spawn(move || monitor(handle));
 }
 
-fn monitor(handle: AppHandle, initial_sequence: u32) {
+fn monitor(handle: AppHandle) {
+    let state = handle.state::<Mutex<capture::Capture>>();
     let mut focus = image_source::Focus::default();
-    focus.observe();
+    let mut observed = None;
     loop {
         thread::sleep(Duration::from_millis(POLL_INTERVAL_MS));
-        focus.observe();
-        let sequence = unsafe { GetClipboardSequenceNumber() };
-        let state = handle.state::<ClipboardState>();
-        let mut stored = state.last_sequence.lock().unwrap();
-        if sequence == 0 || sequence == *stored {
+        let gate = state.lock().unwrap();
+        let epoch = gate.epoch;
+        if observed != Some(epoch) {
+            focus = image_source::Focus::default();
+            observed = Some(epoch);
+        }
+        if !gate.active(epoch) {
             continue;
         }
-        let Some(clip) = read_clipboard(sequence != initial_sequence) else {
+        focus.observe();
+        let sequence = unsafe { GetClipboardSequenceNumber() };
+        if !gate.pending(sequence) {
+            continue;
+        }
+        drop(gate);
+        let Some(clip) = read_if_active(true, || state.lock().unwrap().active(epoch)) else {
             continue;
         };
-        *stored = sequence;
-        drop(stored);
-        drop(state);
+        let mut gate = state.lock().unwrap();
+        if !gate.accept(epoch, sequence) {
+            continue;
+        }
+        drop(gate);
         if let Some((text, formats)) = clip.text.and_then(Snapshot::resolve) {
+            let gate = state.lock().unwrap();
+            if !gate.active(epoch) {
+                continue;
+            }
             capture_clipboard_text(&handle, text, formats);
         }
         if let Some((format, data, pid)) = clip.image {
+            if !state.lock().unwrap().active(epoch) {
+                continue;
+            }
             let (source, app_name) = focus.label(pid);
             let at = crate::storage::now_ms();
             if let Some(image) = images::Capture::prepare(format, data) {
+                let gate = state.lock().unwrap();
+                if !gate.active(epoch) {
+                    continue;
+                }
                 let db = handle.state::<Db>();
                 let result = image.save(
                     &mut db.0.lock().unwrap(),
@@ -261,9 +279,19 @@ struct Clip {
     image: Option<(images::Format, Vec<u8>, u32)>,
 }
 
+#[cfg(test)]
 fn read_clipboard(include_image: bool) -> Option<Clip> {
+    read_if_active(include_image, || true)
+}
+
+fn read_if_active(include_image: bool, active: impl Fn() -> bool) -> Option<Clip> {
     for _ in 0..OPEN_ATTEMPTS {
         if unsafe { OpenClipboard(None) }.is_ok() {
+            // Pause may have happened while another process held the clipboard.
+            if !active() {
+                let _ = unsafe { CloseClipboard() };
+                return None;
+            }
             let owner = win32::capture_owner(unsafe { GetCurrentProcessId() });
             let clip = Clip {
                 text: owner.map(|_| Snapshot::read_open()),
