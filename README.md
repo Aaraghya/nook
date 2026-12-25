@@ -2,7 +2,7 @@
 
 i got tired of opening three different tabs to copy something again, add a calendar event & skip a song. so i made nook. it’s also how i’m learning rust :)
 
-[**download nook v0.6.0 for windows x64**](https://github.com/Aaraghya/nook/releases/download/v0.6.0/nook.exe)
+[**download nook v0.6.1 for windows x64**](https://github.com/Aaraghya/nook/releases/download/v0.6.1/nook.exe)
 
 run `nook.exe`, follow the prompts, then open nook. **ctrl + shift + n** brings it up or hides it. the installer includes webview2. nothing to unzip.
 
@@ -17,13 +17,11 @@ image labels use the window or active tab title when available. for example, you
 
 ## updates & other downloads
 
-**got the first v0.6.0 build?** reinstall from the link above for the new image labels. the version number stayed the same, so the updater won’t offer this revision.
+on v0.5.0 or either v0.6.0 build, use the down arrow in the title bar to check for v0.6.1. on v0.4.0 or earlier, install manually once. nook checks github at startup and verifies signed updates when you choose **install & restart**.
 
-on v0.5.0, use the down arrow in the title bar to check for updates. on v0.4.0 or earlier, install manually once. nook checks github at startup and verifies signed updates when you choose **install & restart**.
-
-- [smaller setup](https://github.com/Aaraghya/nook/releases/download/v0.6.0/Nook_0.6.0_x64-setup.exe) — downloads webview2 if needed.
-- [msi](https://github.com/Aaraghya/nook/releases/download/v0.6.0/Nook_0.6.0_x64_en-US.msi) — for windows installer deployments.
-- [portable zip](https://github.com/Aaraghya/nook/releases/download/v0.6.0/Nook_0.6.0_x64-portable.zip) — needs webview2. extract both files together. download a fresh zip to stay portable. in-app updates install nook.
+- [smaller setup](https://github.com/Aaraghya/nook/releases/download/v0.6.1/Nook_0.6.1_x64-setup.exe) — downloads webview2 if needed.
+- [msi](https://github.com/Aaraghya/nook/releases/download/v0.6.1/Nook_0.6.1_x64_en-US.msi) — for windows installer deployments.
+- [portable zip](https://github.com/Aaraghya/nook/releases/download/v0.6.1/Nook_0.6.1_x64-portable.zip) — needs webview2. extract both files together. download a fresh zip to stay portable. in-app updates install nook.
 
 windows may show a smartscreen warning because the installers don’t have a windows publisher certificate.
 

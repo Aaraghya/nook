@@ -1,16 +1,14 @@
-**[Download nook.exe for Windows x64](https://github.com/Aaraghya/nook/releases/download/v0.6.0/nook.exe)** and run it to install Nook.
+**[Download nook.exe for Windows x64](https://github.com/Aaraghya/nook/releases/download/v0.6.1/nook.exe)** and run it to install Nook.
 
-## What's new in v0.6.0
+## What's new in v0.6.1
 
-**Already on v0.6.0? Reinstall from the updated download above to get the new image labels.** The version number is unchanged, so the in-app updater won’t offer this revision. For a portable copy, download the updated ZIP.
+**Using v0.6.0?** Click the down arrow in Nook’s title bar and choose **Install & restart**. Both v0.6.0 builds can update directly to v0.6.1.
 
-ClipStack now labels new images with the source window title when available. For example, a picture copied from Pinterest in Chrome can show “Pinterest”. For Snipping Tool screenshots, Nook tries to use the window you were looking at before the capture. If it can’t identify the title, it falls back to the app name.
+ClipStack now shows the source window or active tab title on new images when available. For example, a picture copied from Pinterest in Chrome can show “Pinterest”. For screenshots, Nook tries to identify the window active just before Snipping Tool opened. If the title is unavailable, Nook uses the app name when it can.
 
-**ClipStack now remembers images and formatted text.** Take a screenshot with **Win + Shift + S**, then open **Images** to preview it, pin it or copy it back at full size. Repeated copies of the same image share one entry.
+This patch brings the image labels to users of the original v0.6.0 through the updater. If your copy already shows titles, you have the same labeling behavior.
 
-Copy a bold heading and a link from a browser. They appear as one readable entry in **Text**. Copy it back to keep the formatting in Word or paste just the words into a plain-text editor. Formatting depends on what the source and destination apps support.
-
-**Already using v0.5.0?** Check for updates with the down arrow in the title bar and choose **Install & restart** when you’re ready. On v0.4.0 or earlier, install v0.6.0 manually once.
+On v0.5.0, use the same in-app update check. On v0.4.0 or earlier, install v0.6.1 manually once.
 
 ## Features
 
@@ -22,6 +20,6 @@ Copy a bold heading and a link from a browser. They appear as one readable entry
 
 ## Other Windows x64 downloads
 
-- `Nook_0.6.0_x64-setup.exe` — smaller installer that downloads WebView2 if needed.
-- `Nook_0.6.0_x64_en-US.msi` — Windows Installer package for managed installations. It may need internet access to install WebView2.
-- `Nook_0.6.0_x64-portable.zip` — portable copy for PCs with WebView2 already installed. Extract both files together and run the enclosed `nook.exe`. To stay portable, download the new ZIP for each release.
+- `Nook_0.6.1_x64-setup.exe` — smaller installer that downloads WebView2 if needed.
+- `Nook_0.6.1_x64_en-US.msi` — Windows Installer package for managed installations. It may need internet access to install WebView2.
+- `Nook_0.6.1_x64-portable.zip` — portable copy for PCs with WebView2 already installed. Extract both files together and run the enclosed `nook.exe`. To stay portable, download the new ZIP for each release.

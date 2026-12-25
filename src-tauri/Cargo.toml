@@ -1,6 +1,6 @@
 [package]
 name = "nook"
-version = "0.6.0"
+version = "0.6.1"
 description = "A lightweight personal desktop companion for Windows"
 edition = "2021"
 
