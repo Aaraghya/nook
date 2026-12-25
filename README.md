@@ -6,7 +6,9 @@ i got tired of opening three different tabs to copy something again, add a calen
 
 run `nook.exe`, follow the prompts, then open nook. **ctrl + shift + n** brings it up or hides it. the installer includes webview2. nothing to unzip.
 
-<img src="assets/nook-demo.gif" width="320" alt="nook showing media controls, clipstack text and image history, an image preview and a calendar event">
+<p align="center">
+  <img src="assets/nook-demo.gif" width="320" alt="nook showing media controls, clipstack text and image history, an image preview and a calendar event">
+</p>
 
 ## what’s in it
 
