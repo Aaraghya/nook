@@ -1,0 +1,45 @@
+name: Bug report
+description: Tell us what went wrong in Nook.
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug description
+      placeholder: What were you doing when the problem started?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Nook
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: Expected and actual behaviour
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: nook-version
+    attributes:
+      label: Nook version
+      placeholder: e.g. v0.6.1
+    validations:
+      required: true
+  - type: input
+    id: windows-version
+    attributes:
+      label: Windows version
+      placeholder: e.g. Windows 11 24H2
+    validations:
+      required: true
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Screenshots or logs (optional)
+      description: This issue is public. Remove sensitive clipboard content, window titles and personal details before attaching anything.
