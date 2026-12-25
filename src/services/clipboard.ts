@@ -54,6 +54,7 @@ export interface ImageClip {
   width: number;
   height: number;
   source: string | null;
+  appName: string | null;
   capturedAtMs: number;
   pinned: boolean;
 }

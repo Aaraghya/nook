@@ -1,7 +1,8 @@
 import { Check, Copy, Image, Pin, PinOff, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { imageClips, type ImageClip } from "../../services/clipboard";
-import { useImageStore } from "../../stores/clipboardImages";
+import { SearchInput } from "../common/SearchInput";
+import { filterImages, useImageStore } from "../../stores/clipboardImages";
 import { EmptyState } from "../common/EmptyState";
 import { IconButton } from "../common/IconButton";
 
@@ -68,6 +69,8 @@ function ImagePreview({ clip, close }: { clip: ImageClip; close: () => void }) {
 
 export function ImageHistory() {
   const { entries, refresh, release, change, copy, copying, error } = useImageStore();
+  const [query, setQuery] = useState("");
+  const visibleEntries = filterImages(entries, query);
   const [previewId, setPreviewId] = useState<number>();
   const [copied, setCopied] = useState<number>();
   const selected = entries.find((clip) => clip.id === previewId);
@@ -95,6 +98,7 @@ export function ImageHistory() {
 
   return (
     <>
+      <SearchInput value={query} onChange={setQuery} placeholder="Search images" />
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
       {entries.length === 0 ? (
         <EmptyState
@@ -102,9 +106,11 @@ export function ImageHistory() {
           title="No images yet"
           hint="Copy an image or take a screenshot to see it here."
         />
+      ) : visibleEntries.length === 0 ? (
+        <EmptyState icon={Image} title="No matches" hint="Try a different word or clear the search." />
       ) : (
         <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-0.5">
-          {entries.map((clip) => {
+          {visibleEntries.map((clip) => {
             const date = new Date(clip.capturedAtMs);
             return (
               <article

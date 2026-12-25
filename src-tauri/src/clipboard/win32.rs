@@ -220,7 +220,7 @@ mod tests {
         let capture = images::Capture::prepare(format, bytes).unwrap();
         let mut db = rusqlite::Connection::open_in_memory().unwrap();
         crate::storage::init_schema(&db).unwrap();
-        assert!(capture.save(&mut db, None, 1).unwrap());
+        assert!(capture.save(&mut db, None, None, 1).unwrap());
         let png = images::original(&db, 1).unwrap();
         let pixels = Pixels::from_png(&png).unwrap();
         assert!((pixels.width, pixels.height) == (2, 2));

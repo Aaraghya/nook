@@ -1,6 +1,14 @@
 import { create } from "zustand";
 import { imageClips, type ImageClip } from "../services/clipboard.ts";
 
+export function filterImages(entries: ImageClip[], query: string) {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return entries;
+  return entries.filter(({ source, appName }) =>
+    source?.toLowerCase().includes(needle) || appName?.toLowerCase().includes(needle),
+  );
+}
+
 interface ImageState {
   entries: ImageClip[];
   error: string | null;

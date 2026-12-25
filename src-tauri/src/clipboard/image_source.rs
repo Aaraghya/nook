@@ -66,8 +66,10 @@ impl Focus {
         self.snipping = snipping;
     }
 
-    pub fn label(&mut self, owner: u32) -> Option<String> {
-        self.resolve(owner, win32::source(owner), Instant::now(), Window::caption)
+    pub fn label(&mut self, owner: u32) -> (Option<String>, Option<String>) {
+        let app = win32::source(owner);
+        let label = self.resolve(owner, app.clone(), Instant::now(), Window::caption);
+        (label, app)
     }
 
     fn resolve(

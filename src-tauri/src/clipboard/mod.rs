@@ -18,8 +18,8 @@ mod rich_tests;
 pub(crate) mod rich_text;
 mod rtf;
 
-pub(crate) mod images;
 mod image_source;
+pub(crate) mod images;
 mod pixels;
 pub(crate) mod win32;
 
@@ -213,11 +213,16 @@ fn monitor(handle: AppHandle, initial_sequence: u32) {
             capture_clipboard_text(&handle, text, formats);
         }
         if let Some((format, data, pid)) = clip.image {
-            let source = focus.label(pid);
+            let (source, app_name) = focus.label(pid);
             let at = crate::storage::now_ms();
             if let Some(image) = images::Capture::prepare(format, data) {
                 let db = handle.state::<Db>();
-                let result = image.save(&mut db.0.lock().unwrap(), source.as_deref(), at);
+                let result = image.save(
+                    &mut db.0.lock().unwrap(),
+                    source.as_deref(),
+                    app_name.as_deref(),
+                    at,
+                );
                 if matches!(result, Ok(true)) {
                     let _ = handle.emit("clipboard:images", ());
                 }

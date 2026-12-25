@@ -27,12 +27,12 @@ fn database() -> Connection {
 #[test]
 fn count_and_byte_caps_evict_oldest_unpinned_and_rollback_when_full() {
     let mut db = database();
-    capture(1).save(&mut db, None, 1).unwrap();
+    capture(1).save(&mut db, None, None, 1).unwrap();
     let first = images::list(&db).unwrap()[0].id;
     images::pin(&db, first).unwrap();
-    capture(2).save(&mut db, None, 2).unwrap();
+    capture(2).save(&mut db, None, None, 2).unwrap();
     assert!(capture(3)
-        .save_with_limits(&mut db, None, 3, 2, 10000)
+        .save_with_limits(&mut db, None, None, 3, 2, 10000)
         .unwrap());
     let clips = images::list(&db).unwrap();
     assert_eq!(clips.len(), 2);
@@ -46,18 +46,18 @@ fn count_and_byte_caps_evict_oldest_unpinned_and_rollback_when_full() {
         )
         .unwrap() as usize;
     assert!(!capture(4)
-        .save_with_limits(&mut db, None, 4, 30, budget / 2)
+        .save_with_limits(&mut db, None, None, 4, 30, budget / 2)
         .unwrap());
     assert_eq!(images::list(&db).unwrap().len(), 2);
     assert!(capture(4)
-        .save_with_limits(&mut db, None, 4, 30, budget + 20)
+        .save_with_limits(&mut db, None, None, 4, 30, budget + 20)
         .unwrap());
     let clips = images::list(&db).unwrap();
     assert_eq!(clips.len(), 2);
     assert_eq!(clips[1].captured_at_ms, 4);
     images::pin(&db, clips[1].id).unwrap();
     assert!(!capture(5)
-        .save_with_limits(&mut db, None, 5, 2, 10000)
+        .save_with_limits(&mut db, None, None, 5, 2, 10000)
         .unwrap());
     assert!(images::list(&db).unwrap().iter().all(|c| c.pinned));
 }
@@ -143,7 +143,7 @@ fn thumbnail_is_small_and_preview_is_the_full_original() {
     let png = pixels.png().unwrap();
     Capture::prepare(Format::Png, png.clone())
         .unwrap()
-        .save(&mut db, Some("Paint"), 1)
+        .save(&mut db, Some("Paint"), None, 1)
         .unwrap();
     let clip = images::list(&db).unwrap().pop().unwrap();
     assert_eq!((clip.width, clip.height), (512, 256));
@@ -165,14 +165,14 @@ fn thumbnail_is_small_and_preview_is_the_full_original() {
 fn dedup_pin_delete_and_clear_leave_text_independent() {
     let mut db = database();
     crate::clipboard::insert_entry(&db, "untouched", 10).unwrap();
-    capture(7).save(&mut db, Some("Paint"), 1).unwrap();
+    capture(7).save(&mut db, Some("Paint"), None, 1).unwrap();
     let first = images::list(&db).unwrap()[0].id;
     images::pin(&db, first).unwrap();
     Capture::prepare(Format::Dib, sample(7).dib_v5())
         .unwrap()
-        .save(&mut db, None, 2)
+        .save(&mut db, None, None, 2)
         .unwrap();
-    capture(8).save(&mut db, None, 3).unwrap();
+    capture(8).save(&mut db, None, None, 3).unwrap();
     let clips = images::list(&db).unwrap();
     assert_eq!(clips.len(), 2);
     assert_eq!(clips[0].id, first);
@@ -189,4 +189,25 @@ fn dedup_pin_delete_and_clear_leave_text_independent() {
         crate::clipboard::load_entries(&db).unwrap()[0].content,
         "untouched"
     );
+}
+
+#[test]
+fn image_search_metadata_migrates_and_tracks_the_latest_copy() {
+    let mut db = database();
+    db.execute_batch("ALTER TABLE clipboard_images DROP COLUMN app_name")
+        .unwrap();
+    db.execute("INSERT INTO clipboard_images(fingerprint,png,thumbnail,width,height,source,captured_at_ms) VALUES (x'01',x'02',x'03',1,1,'Paint',1)", []).unwrap();
+    crate::storage::init_schema(&db).unwrap();
+    crate::storage::init_schema(&db).unwrap();
+    let old = images::list(&db).unwrap().remove(0);
+    assert_eq!(old.source.as_deref(), Some("Paint"));
+    assert!(old.app_name.is_none());
+    let image = capture(4);
+    for (title, app) in [("Pinterest", "Chrome"), ("Board", "Firefox")] {
+        image.save(&mut db, Some(title), Some(app), 2).unwrap();
+        let rows = images::list(&db).unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].source.as_deref(), Some(title));
+        assert_eq!(rows[0].app_name.as_deref(), Some(app));
+    }
 }

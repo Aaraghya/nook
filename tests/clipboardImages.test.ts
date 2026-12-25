@@ -1,14 +1,27 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { useClipboardStore } from "../src/stores/clipboard.ts";
-import { createImageStore } from "../src/stores/clipboardImages.ts";
+import { createImageStore, filterImages } from "../src/stores/clipboardImages.ts";
 import { imageClips, type ImageClip } from "../src/services/clipboard.ts";
 
 const clip: ImageClip = {
-  id: 42, source: "SnippingTool", pinned: false,
+  id: 42, appName: null, source: "SnippingTool", pinned: false,
   thumbnail: "data:image/png;base64,AA==", capturedAtMs: 100,
   width: 1920, height: 1080,
 };
+
+test("image search matches titles and app names without changing order or excluding legacy labels", () => {
+  const tab = { ...clip, source: "Pinterest board", appName: "Chrome", pinned: true };
+  const doc = { ...clip, source: "Design Board", appName: "Paint" };
+  const unknown = { ...clip, source: null };
+  const rows = [tab, doc, clip, unknown];
+  assert.deepEqual(filterImages(rows, "  bOAr  "), [tab, doc]);
+  assert.deepEqual(filterImages(rows, "Inter"), [tab]);
+  assert.deepEqual(filterImages(rows, "HRO"), [tab]);
+  assert.deepEqual(filterImages(rows, "snip"), [clip]);
+  assert.deepEqual(filterImages(rows, "absent"), []);
+  assert.equal(filterImages(rows, "  "), rows);
+});
 
 test("switching categories and clearing images leaves text history and pins intact", async () => {
   const text = useClipboardStore.getState();

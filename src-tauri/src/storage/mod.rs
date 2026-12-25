@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS clipboard_images (
     width INTEGER NOT NULL,
     height INTEGER NOT NULL,
     source TEXT,
+    app_name TEXT,
     captured_at_ms INTEGER NOT NULL,
     pinned INTEGER NOT NULL DEFAULT 0
 );
@@ -55,6 +56,9 @@ pub fn init(app: &AppHandle) -> Result<Connection, String> {
 
 pub(crate) fn init_schema(connection: &Connection) -> rusqlite::Result<()> {
     connection.execute_batch(SCHEMA)?;
+    if !connection.column_exists(None, "clipboard_images", "app_name")? {
+        connection.execute_batch("ALTER TABLE clipboard_images ADD COLUMN app_name TEXT")?;
+    }
     for column in ["html", "rtf"] {
         if !connection.column_exists(None, "clipboard_entries", column)? {
             connection.execute_batch(&format!(

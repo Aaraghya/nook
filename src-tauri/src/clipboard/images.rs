@@ -58,15 +58,17 @@ impl Capture {
         &self,
         conn: &mut Connection,
         source: Option<&str>,
+        app_name: Option<&str>,
         at: u64,
     ) -> rusqlite::Result<bool> {
-        self.save_with_limits(conn, source, at, MAX_ENTRIES, MAX_BYTES)
+        self.save_with_limits(conn, source, app_name, at, MAX_ENTRIES, MAX_BYTES)
     }
 
     fn save_with_limits(
         &self,
         conn: &mut Connection,
         source: Option<&str>,
+        app_name: Option<&str>,
         at: u64,
         count: usize,
         bytes: usize,
@@ -74,9 +76,10 @@ impl Capture {
         let tx = conn.transaction()?;
         let at = at as i64;
         if tx.execute(
-            "UPDATE clipboard_images SET captured_at_ms=?1, source=COALESCE(?2,source)
-             WHERE fingerprint=?3",
-            params![at, source, &self.fingerprint[..]],
+            "UPDATE clipboard_images SET captured_at_ms=?1, source=COALESCE(?2,source),
+             app_name=CASE WHEN ?2 IS NULL THEN app_name ELSE ?3 END
+             WHERE fingerprint=?4",
+            params![at, source, app_name, &self.fingerprint[..]],
         )? != 0
         {
             tx.commit()?;
@@ -106,10 +109,10 @@ impl Capture {
             size -= cost;
         }
         tx.execute(
-            "INSERT INTO clipboard_images (fingerprint,png,thumbnail,width,height,source,captured_at_ms)
-             VALUES (?1,?2,?3,?4,?5,?6,?7)",
+            "INSERT INTO clipboard_images (fingerprint,png,thumbnail,width,height,source,captured_at_ms,app_name)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
             params![&self.fingerprint[..], self.png, self.thumbnail, self.width as u32,
-                    self.height as u32, source, at],
+                    self.height as u32, source, at, app_name],
         )?;
         tx.commit()?;
         Ok(true)
@@ -123,6 +126,7 @@ pub struct ImageEntry {
     width: u32,
     height: u32,
     source: Option<String>,
+    app_name: Option<String>,
     captured_at_ms: i64,
     pinned: bool,
     thumbnail: String,
@@ -130,7 +134,7 @@ pub struct ImageEntry {
 
 pub fn list(conn: &Connection) -> rusqlite::Result<Vec<ImageEntry>> {
     let mut stmt = conn.prepare(
-        "SELECT id,width,height,source,captured_at_ms,pinned,thumbnail FROM clipboard_images
+        "SELECT id,width,height,source,captured_at_ms,pinned,thumbnail,app_name FROM clipboard_images
          ORDER BY pinned DESC,captured_at_ms DESC,id DESC",
     )?;
     let entries = stmt.query_map([], |r| {
@@ -139,6 +143,7 @@ pub fn list(conn: &Connection) -> rusqlite::Result<Vec<ImageEntry>> {
             width: r.get(1)?,
             height: r.get(2)?,
             source: r.get(3)?,
+            app_name: r.get(7)?,
             captured_at_ms: r.get(4)?,
             pinned: r.get(5)?,
             thumbnail: format!(
