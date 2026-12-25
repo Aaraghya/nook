@@ -11,7 +11,7 @@ export function sortClipboardEntries(entries: ClipboardEntry[]): ClipboardEntry[
 }
 
 interface ClipboardStore {
-  category: "text" | "images";
+  category: "text" | "images" | "snippets";
   setCategory: (category: ClipboardStore["category"]) => void;
   entries: ClipboardEntry[];
   applyEntries: (entries: ClipboardEntry[]) => void;

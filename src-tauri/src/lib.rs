@@ -17,6 +17,9 @@ mod calendar;
 mod clipboard;
 mod commands;
 mod music;
+mod reminders;
+mod settings;
+mod shortcut;
 mod state;
 mod storage;
 mod system;
@@ -27,7 +30,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             if argv.iter().any(|arg| arg == "--toggle") {
-                system::toggle_main(app);
+                system::toggle_from_shortcut(app);
             } else {
                 system::show_main(app);
             }
@@ -37,6 +40,7 @@ pub fn run() {
             None,
         ))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(commands::updates::PendingUpdate::default())
         .on_window_event(system::handle_window_event)
@@ -47,6 +51,25 @@ pub fn run() {
             commands::music::music_play_pause,
             commands::music::music_next,
             commands::music::music_previous,
+            commands::music::music_seek,
+            commands::music::music_players,
+            commands::music::music_select_player,
+            commands::music::volume_get,
+            commands::music::volume_set,
+            commands::settings::settings_get,
+            commands::settings::settings_set,
+            commands::settings::shortcut_set,
+            commands::snippets::snippets_get,
+            commands::snippets::snippet_save,
+            commands::snippets::snippet_delete,
+            commands::snippets::snippet_copy,
+            commands::clipboard::clipboard_paste,
+            commands::clipboard::clipboard_open_link,
+            commands::clipboard::clipboard_image_text,
+            commands::calendar::calendar_feed,
+            commands::calendar::reminders_get,
+            commands::calendar::reminder_set,
+            commands::calendar::reminder_delete,
             clipboard::capture::capture_status,
             clipboard::capture::toggle_capture,
             clipboard::capture::set_capture_shortcut,
@@ -69,11 +92,15 @@ pub fn run() {
         ])
         .setup(|app| {
             let connection = storage::init(app.handle())?;
+            app.manage(settings::SettingsState(std::sync::Mutex::new(
+                settings::Settings::load(&connection),
+            )));
             app.manage(storage::Db(std::sync::Mutex::new(connection)));
             clipboard::capture::init(app.handle())?;
             system::setup(app)?;
             music::init(app.handle());
             clipboard::init(app.handle());
+            reminders::init(app.handle());
             Ok(())
         })
         .run(tauri::generate_context!())

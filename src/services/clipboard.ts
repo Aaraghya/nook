@@ -36,6 +36,29 @@ export function copyClipboardEntry(id: string): Promise<void> {
   return invoke("clipboard_copy", { id });
 }
 
+/** Close Nook and paste what was just copied into the app you came from. */
+export function pasteToPreviousApp(): Promise<void> {
+  return invoke("clipboard_paste");
+}
+
+export function openLink(url: string): Promise<void> {
+  return invoke("clipboard_open_link", { url });
+}
+
+export interface Snippet {
+  id: number;
+  name: string;
+  content: string;
+}
+
+export const snippets = {
+  list: () => invoke<Snippet[]>("snippets_get"),
+  save: (id: number | null, name: string, content: string) =>
+    invoke<void>("snippet_save", { id, name, content }),
+  remove: (id: number) => invoke<void>("snippet_delete", { id }),
+  copy: (id: number) => invoke<void>("snippet_copy", { id }),
+};
+
 export function toggleClipboardEntryPin(id: string): Promise<void> {
   return invoke("clipboard_toggle_pin", { id });
 }
@@ -67,6 +90,7 @@ export const imageClips = {
     return new Blob([bytes], { type: "image/png" });
   },
   copy: (id: number) => invoke<void>("clipboard_copy_image", { id }),
+  copyText: (id: number) => invoke<void>("clipboard_image_text", { id }),
   pin: (id: number) => invoke<void>("clipboard_pin_image", { id }),
   remove: (id: number) => invoke<void>("clipboard_delete_image", { id }),
   clear: () => invoke<void>("clipboard_clear_images"),

@@ -1,18 +1,34 @@
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+use std::time::Duration;
+
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, LogicalPosition, Manager, WebviewWindow, Window, WindowEvent, Wry};
+use tauri::{
+    AppHandle, Emitter, LogicalPosition, Manager, WebviewWindow, Window, WindowEvent, Wry,
+};
 use tauri_plugin_autostart::ManagerExt as _;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt as _, ShortcutState};
 use windows::core::w;
-use windows::Win32::Foundation::RECT;
+use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::System::Registry::{RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ};
+use windows::Win32::System::Threading::GetCurrentProcessId;
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,
+    VIRTUAL_KEY, VK_CONTROL, VK_V,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
+    GetForegroundWindow, GetWindowThreadProcessId, IsWindow, SetForegroundWindow,
     SystemParametersInfoW, SPIF_UPDATEINIFILE, SPI_GETWORKAREA,
 };
 
-const GLOBAL_SHORTCUT: &str = "Ctrl+Shift+N";
 const MAIN_WINDOW: &str = "main";
 const TASKBAR_MARGIN: i32 = 12;
+/// Time the frontend gets to animate shut before the window hides.
+const CLOSE_MS: u64 = 180;
+
+static CLOSING: AtomicBool = AtomicBool::new(false);
+/// The window in front when the shortcut opened Nook, where a paste goes.
+static PASTE_TARGET: AtomicIsize = AtomicIsize::new(0);
 
 struct CaptureToggle(MenuItem<Wry>);
 
@@ -42,7 +58,11 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         crate::clipboard::capture::capture_status(app.handle().clone()).paused,
     );
     ensure_watcher();
-    register_shortcut(app.handle());
+    if let Err(error) = register_shortcut(app.handle(), &crate::shortcut::load()) {
+        // Usual when the watcher started Nook: it still holds the shortcut.
+        eprintln!("global shortcut registration failed: {error}");
+    }
+    name_notifications();
     dock_main_window(app.handle());
     Ok(())
 }
@@ -74,7 +94,7 @@ pub(crate) fn ensure_watcher() {
             HKEY_CURRENT_USER,
             w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run"),
             w!("NookHotkeyWatcher"),
-            REG_SZ.0 as u32,
+            REG_SZ.0,
             Some(command_line.as_ptr() as *const core::ffi::c_void),
             (command_line.len() * 2) as u32,
         );
@@ -117,26 +137,96 @@ fn taskbar_anchor_position(window: &WebviewWindow) -> Option<LogicalPosition<f64
 pub fn handle_window_event(window: &Window, event: &WindowEvent) {
     if let WindowEvent::CloseRequested { api, .. } = event {
         api.prevent_close();
-        let _ = window.hide();
+        hide_main(window.app_handle(), false);
     }
 }
 
+fn is_ours(window: HWND) -> bool {
+    let mut pid = 0;
+    unsafe { GetWindowThreadProcessId(window, Some(&mut pid)) };
+    pid == unsafe { GetCurrentProcessId() }
+}
+
+fn send_paste() {
+    let key = |key: VIRTUAL_KEY, flags: KEYBD_EVENT_FLAGS| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: key,
+                dwFlags: flags,
+                ..Default::default()
+            },
+        },
+    };
+    let down = KEYBD_EVENT_FLAGS(0);
+    let inputs = [
+        key(VK_CONTROL, down),
+        key(VK_V, down),
+        key(VK_V, KEYEVENTF_KEYUP),
+        key(VK_CONTROL, KEYEVENTF_KEYUP),
+    ];
+    unsafe { SendInput(&inputs, std::mem::size_of::<INPUT>() as i32) };
+}
+
+/// Lets the frontend animate shut, then hides, unless it was reopened
+/// meanwhile. With `paste`, also returns to the previous app and presses Ctrl+V.
+pub fn hide_main(app: &AppHandle, paste: bool) {
+    let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
+        return;
+    };
+    if CLOSING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let _ = window.emit("window:open", false);
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(CLOSE_MS));
+        if !CLOSING.swap(false, Ordering::SeqCst) {
+            return;
+        }
+        let target = HWND(PASTE_TARGET.load(Ordering::SeqCst) as _);
+        // Windows only lets the app in front hand focus over, so do it before
+        // hiding. Without a target it picks the next window itself.
+        if paste && unsafe { IsWindow(Some(target)) }.as_bool() {
+            let _ = unsafe { SetForegroundWindow(target) };
+        }
+        let _ = window.hide();
+        if paste {
+            std::thread::sleep(Duration::from_millis(60));
+            let front = unsafe { GetForegroundWindow() };
+            if !front.is_invalid() && !is_ours(front) {
+                send_paste();
+            }
+        }
+    });
+}
+
 pub fn show_main(app: &AppHandle) {
+    CLOSING.store(false, Ordering::SeqCst);
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
         if window.is_minimized().unwrap_or(false) {
             let _ = window.unminimize();
         }
         let _ = window.show();
         let _ = window.set_focus();
+        let _ = window.emit("window:open", true);
     }
 }
 
-pub fn toggle_main(app: &AppHandle) {
+/// Toggle from the keyboard, so the app in front is where a paste should go.
+pub fn toggle_from_shortcut(app: &AppHandle) {
+    let front = unsafe { GetForegroundWindow() };
+    if !front.is_invalid() && !is_ours(front) {
+        PASTE_TARGET.store(front.0 as isize, Ordering::SeqCst);
+    }
+    toggle_main(app);
+}
+
+fn toggle_main(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
         let visible =
             window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false);
-        if visible {
-            let _ = window.hide();
+        if visible && !CLOSING.load(Ordering::SeqCst) {
+            hide_main(app, false);
         } else {
             show_main(app);
         }
@@ -185,6 +275,8 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
                 ..
             } = event
             {
+                // The taskbar is in front now, which is no place to paste.
+                PASTE_TARGET.store(0, Ordering::SeqCst);
                 toggle_main(tray.app_handle());
             }
         });
@@ -197,16 +289,34 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-fn register_shortcut(app: &AppHandle) {
-    let registration =
-        app.global_shortcut()
-            .on_shortcut(GLOBAL_SHORTCUT, |app, _shortcut, event| {
-                if event.state() == ShortcutState::Pressed {
-                    toggle_main(app);
-                }
-            });
-    if let Err(error) = registration {
-        eprintln!("global shortcut registration failed: {error}");
+pub fn register_shortcut(
+    app: &AppHandle,
+    shortcut: &str,
+) -> Result<(), tauri_plugin_global_shortcut::Error> {
+    app.global_shortcut()
+        .on_shortcut(shortcut, |app, _shortcut, event| {
+            if event.state() == ShortcutState::Pressed {
+                toggle_from_shortcut(app);
+            }
+        })
+}
+
+/// Windows drops notifications from an unregistered app ID. The installer
+/// registers it, but the portable build has to do it itself.
+fn name_notifications() {
+    let name: Vec<u16> = "Nook\0".encode_utf16().collect();
+    let result = unsafe {
+        RegSetKeyValueW(
+            HKEY_CURRENT_USER,
+            w!("Software\\Classes\\AppUserModelId\\com.pocket.desktop"),
+            w!("DisplayName"),
+            REG_SZ.0,
+            Some(name.as_ptr() as *const core::ffi::c_void),
+            (name.len() * 2) as u32,
+        )
+    };
+    if result.is_err() {
+        eprintln!("notification name registration failed");
     }
 }
 

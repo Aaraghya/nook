@@ -109,7 +109,7 @@ pub async fn install_update(
 
     // The Windows installer takes over and relaunches Nook on success.
     let _ = progress.send(Progress::Installing);
-    crate::watcher::stop_for_update();
+    crate::watcher::stop();
     update.install(bytes).map_err(|_| {
         crate::system::ensure_watcher();
         "Couldn’t start the installer. Please reopen Nook and try again."

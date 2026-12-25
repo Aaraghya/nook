@@ -8,7 +8,7 @@ use windows::Win32::System::Threading::{
     INFINITE,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    RegisterHotKey, UnregisterHotKey, HOT_KEY_MODIFIERS, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, VK_N,
+    RegisterHotKey, UnregisterHotKey, HOT_KEY_MODIFIERS, MOD_NOREPEAT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY};
 
@@ -19,8 +19,9 @@ const STARTUP_GRACE_MS: u64 = 1000;
 const UPDATE_EVENT: windows::core::PCWSTR = w!("Local\\NookHotkeyWatcherUpdate");
 
 // This helper uses the same executable as Nook and would keep it locked
-// even after the main process exits for a Windows update.
-pub fn stop_for_update() {
+// even after the main process exits for a Windows update. It is also
+// restarted to pick up a changed shortcut.
+pub fn stop() {
     unsafe {
         if let Ok(event) = OpenEventW(EVENT_MODIFY_STATE, false, UPDATE_EVENT) {
             let _ = SetEvent(event);
@@ -47,12 +48,14 @@ pub fn run() {
     std::thread::sleep(Duration::from_millis(STARTUP_GRACE_MS));
     let mut registered = false;
     loop {
+        let (modifiers, key) = crate::shortcut::parse(&crate::shortcut::load())
+            .expect("load() only returns valid shortcuts");
         let result = unsafe {
             RegisterHotKey(
                 None,
                 HOTKEY_ID,
-                HOT_KEY_MODIFIERS(MOD_CONTROL.0 | MOD_SHIFT.0 | MOD_NOREPEAT.0),
-                VK_N.0 as u32,
+                HOT_KEY_MODIFIERS(modifiers | MOD_NOREPEAT.0),
+                key,
             )
         };
         match result {

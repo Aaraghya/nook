@@ -5,7 +5,9 @@ import {
   fetchCalendarEntries,
   openCalendarEvent,
   parseCalendarInput,
+  removeReminder,
   saveCalendarEntry,
+  setReminder,
   toEventDraft,
   type ParsedEvent,
 } from "../services/calendar.ts";
@@ -36,7 +38,8 @@ interface CalendarStore {
   setInput: (id: string, input: string) => void;
   previewEntry: (id: string) => void;
   backToEdit: (id: string) => void;
-  deleteEntry: (id: string) => void;
+  /** `keepReminder` when the event lives on in Google Calendar. */
+  deleteEntry: (id: string, keepReminder?: boolean) => void;
   openInBrowser: (id: string) => Promise<void>;
 }
 
@@ -95,6 +98,19 @@ function persistEntry(entry: CalendarEntry): void {
 function persistDelete(id: string): void {
   try {
     void deleteCalendarEntry(id).catch(() => {});
+  } catch {
+    return;
+  }
+}
+
+/** Remind about a previewed event; anything else has no settled time. */
+function syncReminder({ id, phase, parsed }: CalendarEntry): void {
+  try {
+    const change =
+      phase === "preview" && parsed
+        ? setReminder(id, parsed.title, parsed.start)
+        : removeReminder(id);
+    void change.catch(() => {});
   } catch {
     return;
   }
@@ -178,6 +194,7 @@ export const useCalendarStore = create<CalendarStore>((set, get) => ({
   },
   clearEntries: () => {
     const replacement = createEmptyEntry();
+    get().entries.forEach((entry) => syncReminder({ ...entry, phase: "edit" }));
     set((state) => ({
       entries: [replacement],
       activeId: replacement.id,
@@ -232,6 +249,7 @@ export const useCalendarStore = create<CalendarStore>((set, get) => ({
         submitError: null,
       };
       persistEntry(nextEntry);
+      syncReminder(nextEntry);
       return {
         entries: state.entries.map((entry) =>
           entry.id === id
@@ -246,17 +264,19 @@ export const useCalendarStore = create<CalendarStore>((set, get) => ({
       if (!target) return state;
       const nextEntry = { ...target, phase: "edit" as const, submitError: null };
       persistEntry(nextEntry);
+      syncReminder(nextEntry);
       return {
         entries: state.entries.map((entry) => (entry.id === id ? nextEntry : entry)),
         activeId: id,
         focusNonce: state.focusNonce + 1,
       };
     }),
-  deleteEntry: (id) =>
+  deleteEntry: (id, keepReminder = false) =>
     set((state) => {
       const index = state.entries.findIndex((entry) => entry.id === id);
       if (index === -1) return state;
       persistDelete(id);
+      if (!keepReminder) syncReminder({ ...state.entries[index], phase: "edit" });
       if (state.entries.length === 1) {
         const replacement = createEmptyEntry();
         persistEntry(replacement);
@@ -291,7 +311,7 @@ export const useCalendarStore = create<CalendarStore>((set, get) => ({
     }
     try {
       await openCalendarEvent(toEventDraft(target.parsed));
-      get().deleteEntry(id);
+      get().deleteEntry(id, true);
     } catch {
       set((state) => ({
         entries: state.entries.map((entry) =>

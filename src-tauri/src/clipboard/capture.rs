@@ -73,7 +73,8 @@ impl Capture {
     }
 }
 
-fn valid(key: &str) -> bool {
+/// `summon` is the shortcut that opens Nook, which pausing can't take.
+fn valid(key: &str, summon: &str) -> bool {
     if key.is_empty() {
         return true;
     }
@@ -83,11 +84,11 @@ fn valid(key: &str) -> bool {
     matches!(mods, "Ctrl+Shift" | "Ctrl+Alt" | "Alt+Shift")
         && letter.len() == 1
         && letter.as_bytes()[0].is_ascii_uppercase()
-        && key != "Ctrl+Shift+N"
+        && key != summon
 }
 
 fn register(app: &AppHandle, key: &str) -> bool {
-    valid(key)
+    valid(key, &crate::shortcut::load())
         && (key.is_empty()
             || app
                 .global_shortcut()
@@ -143,8 +144,8 @@ pub fn toggle_capture(app: AppHandle) -> Result<(), &'static str> {
 
 #[tauri::command]
 pub fn set_capture_shortcut(app: AppHandle, key: String) -> Result<(), &'static str> {
-    if !valid(&key) {
-        return Err("Choose a different shortcut. Ctrl+Shift+N opens Nook.");
+    if !valid(&key, &crate::shortcut::load()) {
+        return Err("Use Ctrl+Shift, Ctrl+Alt or Alt+Shift with a letter that doesn’t open Nook.");
     }
     let state = app.state::<Mutex<Capture>>();
     let old = state.lock().unwrap().status.clone();
@@ -248,7 +249,7 @@ mod tests {
     #[test]
     fn shortcuts_allow_disable_but_reserve_summon_and_reject_bare_keys() {
         for key in ["", "Ctrl+Shift+P", "Ctrl+Alt+N", "Alt+Shift+Z"] {
-            assert!(valid(key));
+            assert!(valid(key, "Ctrl+Shift+N"));
         }
         for key in [
             "Ctrl+Shift+N",
@@ -258,7 +259,7 @@ mod tests {
             "Ctrl+Alt+AB",
             "Alt+Shift+1",
         ] {
-            assert!(!valid(key));
+            assert!(!valid(key, "Ctrl+Shift+N"));
         }
     }
 }

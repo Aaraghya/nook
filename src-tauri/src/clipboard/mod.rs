@@ -10,6 +10,7 @@ use windows::Win32::System::DataExchange::{
 };
 use windows::Win32::System::Threading::GetCurrentProcessId;
 
+use crate::settings::SettingsState;
 use crate::storage::Db;
 use rich_text::{Formats, Snapshot};
 
@@ -21,11 +22,11 @@ mod rtf;
 pub(crate) mod capture;
 mod image_source;
 pub(crate) mod images;
+pub(crate) mod ocr;
 mod pixels;
 pub(crate) mod win32;
 
 const CLIPBOARD_EVENT: &str = "clipboard:new";
-const HISTORY_CAP: usize = 100;
 const MAX_ENTRY_CHARS: usize = 100_000;
 const POLL_INTERVAL_MS: u64 = 500;
 const OPEN_ATTEMPTS: u32 = 3;
@@ -208,7 +209,12 @@ fn monitor(handle: AppHandle) {
             continue;
         }
         drop(gate);
-        let Some(clip) = read_if_active(true, || state.lock().unwrap().active(epoch)) else {
+        let settings = handle.state::<SettingsState>().0.lock().unwrap().clone();
+        let Some(clip) = read_if_active(
+            true,
+            || state.lock().unwrap().active(epoch),
+            |pid| settings.ignores(win32::source(pid).as_deref()),
+        ) else {
             continue;
         };
         let mut gate = state.lock().unwrap();
@@ -249,7 +255,8 @@ fn monitor(handle: AppHandle) {
     }
 }
 
-fn capture_clipboard_text(app: &AppHandle, text: String, formats: Formats) {
+pub(crate) fn capture_clipboard_text(app: &AppHandle, text: String, formats: Formats) {
+    let limit = app.state::<SettingsState>().0.lock().unwrap().history_limit;
     let state = app.state::<ClipboardState>();
     let mut history = state.history.lock().unwrap();
     let db = app.state::<Db>();
@@ -260,18 +267,25 @@ fn capture_clipboard_text(app: &AppHandle, text: String, formats: Formats) {
     history.retain(|existing| existing.pinned || existing.content != text);
     history.push(entry.clone());
     sort_history(&mut history);
-    while history.len() > HISTORY_CAP {
-        match history.iter().rposition(|item| !item.pinned) {
-            Some(index) => {
-                let evicted = history.remove(index);
-                let _ = delete_stored_entry(&connection, &evicted.id);
-            }
-            None => break,
-        }
-    }
+    trim_history(&mut history, &connection, limit);
     drop(connection);
     drop(history);
     let _ = app.emit(CLIPBOARD_EVENT, &entry);
+}
+
+/// Drop the oldest unpinned clips over `limit`. Pins are never evicted.
+pub(crate) fn trim_history(
+    history: &mut Vec<ClipboardEntry>,
+    connection: &Connection,
+    limit: usize,
+) {
+    while history.len() > limit {
+        let Some(index) = history.iter().rposition(|item| !item.pinned) else {
+            break;
+        };
+        let evicted = history.remove(index);
+        let _ = delete_stored_entry(connection, &evicted.id);
+    }
 }
 
 struct Clip {
@@ -281,10 +295,14 @@ struct Clip {
 
 #[cfg(test)]
 fn read_clipboard(include_image: bool) -> Option<Clip> {
-    read_if_active(include_image, || true)
+    read_if_active(include_image, || true, |_| false)
 }
 
-fn read_if_active(include_image: bool, active: impl Fn() -> bool) -> Option<Clip> {
+fn read_if_active(
+    include_image: bool,
+    active: impl Fn() -> bool,
+    ignored: impl Fn(u32) -> bool,
+) -> Option<Clip> {
     for _ in 0..OPEN_ATTEMPTS {
         if unsafe { OpenClipboard(None) }.is_ok() {
             // Pause may have happened while another process held the clipboard.
@@ -292,7 +310,8 @@ fn read_if_active(include_image: bool, active: impl Fn() -> bool) -> Option<Clip
                 let _ = unsafe { CloseClipboard() };
                 return None;
             }
-            let owner = win32::capture_owner(unsafe { GetCurrentProcessId() });
+            let owner =
+                win32::capture_owner(unsafe { GetCurrentProcessId() }).filter(|pid| !ignored(*pid));
             let clip = Clip {
                 text: owner.map(|_| Snapshot::read_open()),
                 image: owner.filter(|_| include_image).and_then(win32::read_image),
@@ -345,5 +364,20 @@ mod tests {
             after_unpin_contents,
             vec!["oldest", "newer", "newest", "middle"]
         );
+    }
+
+    #[test]
+    fn lowering_the_limit_keeps_pins_and_the_newest_clips() {
+        let conn = setup_db();
+        let old = insert_entry(&conn, "pinned", 1).unwrap();
+        set_entry_pinned(&conn, &old.id, true).unwrap();
+        for (at, text) in [(2, "a"), (3, "b"), (4, "c")] {
+            insert_entry(&conn, text, at).unwrap();
+        }
+        let mut history = load_entries(&conn).unwrap();
+        trim_history(&mut history, &conn, 2);
+        let kept: Vec<_> = history.iter().map(|e| e.content.as_str()).collect();
+        assert_eq!(kept, ["pinned", "c"]);
+        assert_eq!(load_entries(&conn).unwrap(), history);
     }
 }

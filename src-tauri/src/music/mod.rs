@@ -1,4 +1,5 @@
 mod types;
+pub(crate) mod volume;
 
 use std::sync::Mutex;
 use std::thread;
@@ -16,12 +17,16 @@ use windows::Media::Control::{
 };
 use windows::Storage::Streams::DataReader;
 
-pub use types::{PlaybackSnapshot, ProgressUpdate, TrackMetadata, TrackUpdate};
+pub use types::{PlaybackSnapshot, Player, ProgressUpdate, TrackMetadata, TrackUpdate};
 
 const TRACK_EVENT: &str = "music:track";
 const PROGRESS_EVENT: &str = "music:progress";
 
 pub struct MusicState {
+    manager: Mutex<Option<GlobalSystemMediaTransportControlsSessionManager>>,
+    /// The player the user switched to. Windows picks when it is None or gone.
+    preferred: Mutex<Option<String>>,
+    pub(crate) can_seek: Mutex<bool>,
     pub(crate) session: Mutex<Option<GlobalSystemMediaTransportControlsSession>>,
     pub(crate) session_key: Mutex<Option<String>>,
     pub(crate) track: Mutex<Option<TrackMetadata>>,
@@ -32,6 +37,9 @@ pub struct MusicState {
 
 pub fn init(app: &AppHandle) {
     app.manage(MusicState {
+        manager: Mutex::new(None),
+        preferred: Mutex::new(None),
+        can_seek: Mutex::new(false),
         session: Mutex::new(None),
         session_key: Mutex::new(None),
         track: Mutex::new(None),
@@ -54,6 +62,8 @@ fn start(app: &AppHandle) {
         }
     };
 
+    *app.state::<MusicState>().manager.lock().unwrap() = Some(manager.clone());
+
     let current_handler = TypedEventHandler::<
         GlobalSystemMediaTransportControlsSessionManager,
         CurrentSessionChangedEventArgs,
@@ -61,7 +71,7 @@ fn start(app: &AppHandle) {
         let app = app.clone();
         move |sender, _| {
             if let Ok(manager) = sender.ok() {
-                spawn_current(app.clone(), manager.GetCurrentSession().ok());
+                spawn_current(app.clone(), pick(&app, manager));
             }
             Ok(())
         }
@@ -77,7 +87,7 @@ fn start(app: &AppHandle) {
         let app = app.clone();
         move |sender, _| {
             if let Ok(manager) = sender.ok() {
-                spawn_current(app.clone(), manager.GetCurrentSession().ok());
+                spawn_current(app.clone(), pick(&app, manager));
             }
             Ok(())
         }
@@ -86,18 +96,74 @@ fn start(app: &AppHandle) {
         eprintln!("sessions watch failed: {error}");
     }
 
-    spawn_current(app.clone(), manager.GetCurrentSession().ok());
+    spawn_current(app.clone(), pick(app, &manager));
 
     let poll_app = app.clone();
     thread::spawn(move || loop {
         thread::sleep(std::time::Duration::from_secs(2));
-        let next = manager.GetCurrentSession().ok();
+        let next = pick(&poll_app, &manager);
         spawn_current(poll_app.clone(), next.clone());
         if let Some(session) = next {
             refresh_track(&poll_app, &session);
             refresh_progress(&poll_app, &session);
         }
     });
+}
+
+fn key_of(session: &GlobalSystemMediaTransportControlsSession) -> Option<String> {
+    session.SourceAppUserModelId().ok().map(|id| id.to_string())
+}
+
+fn sessions(
+    manager: &GlobalSystemMediaTransportControlsSessionManager,
+) -> Vec<GlobalSystemMediaTransportControlsSession> {
+    manager
+        .GetSessions()
+        .map(|sessions| sessions.into_iter().collect())
+        .unwrap_or_default()
+}
+
+fn pick(
+    app: &AppHandle,
+    manager: &GlobalSystemMediaTransportControlsSessionManager,
+) -> Option<GlobalSystemMediaTransportControlsSession> {
+    let preferred = app.state::<MusicState>().preferred.lock().unwrap().clone();
+    preferred
+        .and_then(|id| {
+            sessions(manager)
+                .into_iter()
+                .find(|session| key_of(session).as_ref() == Some(&id))
+        })
+        .or_else(|| manager.GetCurrentSession().ok())
+}
+
+pub fn players(app: &AppHandle) -> Vec<Player> {
+    let state = app.state::<MusicState>();
+    let Some(manager) = state.manager.lock().unwrap().clone() else {
+        return Vec::new();
+    };
+    let current = state.session_key.lock().unwrap().clone();
+    let mut players: Vec<Player> = Vec::new();
+    for id in sessions(&manager).iter().filter_map(key_of) {
+        // One browser can report several sessions under a single ID.
+        if players.iter().all(|player| player.id != id) {
+            players.push(Player {
+                name: types::player_name(&id),
+                active: current.as_ref() == Some(&id),
+                id,
+            });
+        }
+    }
+    players
+}
+
+pub fn select_player(app: &AppHandle, id: String) {
+    let state = app.state::<MusicState>();
+    *state.preferred.lock().unwrap() = Some(id);
+    let manager = state.manager.lock().unwrap().clone();
+    if let Some(manager) = manager {
+        spawn_current(app.clone(), pick(app, &manager));
+    }
 }
 
 fn watch_session(app: &AppHandle, session: &GlobalSystemMediaTransportControlsSession) {
@@ -275,9 +341,13 @@ fn refresh_progress(app: &AppHandle, session: &GlobalSystemMediaTransportControl
         .and_then(|t| t.EndTime().ok())
         .map(|span| span.Duration as f64 / 10_000_000.0)
         .filter(|value| *value > 0.0);
-    let is_playing = session
-        .GetPlaybackInfo()
-        .ok()
+    let info = session.GetPlaybackInfo().ok();
+    let can_seek = info
+        .as_ref()
+        .and_then(|info| info.Controls().ok())
+        .and_then(|controls| controls.IsPlaybackPositionEnabled().ok())
+        .unwrap_or(false);
+    let is_playing = info
         .and_then(|info| info.PlaybackStatus().ok())
         .is_some_and(|status| {
             status == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing
@@ -288,8 +358,10 @@ fn refresh_progress(app: &AppHandle, session: &GlobalSystemMediaTransportControl
         let mut position_guard = state.position_seconds.lock().unwrap();
         let mut duration_guard = state.duration_seconds.lock().unwrap();
         let mut playing_guard = state.is_playing.lock().unwrap();
+        let mut seek_guard = state.can_seek.lock().unwrap();
 
-        let mut changed = false;
+        let mut changed = *seek_guard != can_seek;
+        *seek_guard = can_seek;
         if position.is_some() && *position_guard != position {
             *position_guard = position;
             changed = true;
@@ -334,6 +406,7 @@ fn emit_progress(app: &AppHandle) {
         position_seconds: *state.position_seconds.lock().unwrap(),
         duration_seconds: *state.duration_seconds.lock().unwrap(),
         is_playing: *state.is_playing.lock().unwrap(),
+        can_seek: *state.can_seek.lock().unwrap(),
     };
     let _ = app.emit(PROGRESS_EVENT, payload);
 }

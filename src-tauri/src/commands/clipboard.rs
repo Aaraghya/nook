@@ -36,6 +36,40 @@ pub fn clipboard_copy(
     formats.write(windows::Win32::Foundation::HWND(owner.0), &entry.content)
 }
 
+/// Close Nook and paste what the last copy command put on the clipboard.
+#[tauri::command]
+pub fn clipboard_paste(app: tauri::AppHandle) {
+    crate::system::hide_main(&app, true);
+}
+
+#[tauri::command]
+pub fn clipboard_open_link(url: String) -> Result<(), String> {
+    let url = tauri::Url::parse(&url).map_err(|_| "That link isn’t valid.")?;
+    // Copied text is untrusted: never launch files or other apps' protocols.
+    if !matches!(url.scheme(), "http" | "https") {
+        return Err("Only web links can be opened.".into());
+    }
+    crate::calendar::open_in_browser(url.as_str())
+}
+
+/// Read the words in an image, copy them, and add them to the text history.
+#[tauri::command(async)]
+pub fn clipboard_image_text(
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+    db: State<Db>,
+    id: i64,
+) -> Result<(), String> {
+    let owner = window.hwnd().map_err(|e| e.to_string())?;
+    let png = images::original(&db.0.lock().unwrap(), id).map_err(|_| "Image unavailable.")?;
+    let text = crate::clipboard::ocr::read(&png)?;
+    Formats::default().write(windows::Win32::Foundation::HWND(owner.0), &text)?;
+    if !crate::clipboard::capture::capture_status(app.clone()).paused {
+        crate::clipboard::capture_clipboard_text(&app, text, Formats::default());
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub fn clipboard_toggle_pin(
     state: State<ClipboardState>,

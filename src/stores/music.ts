@@ -5,6 +5,7 @@ import type { ProgressEvent, TrackEvent } from "../services/music";
 interface MusicStore {
   track: TrackMetadata | null;
   isPlaying: boolean;
+  canSeek: boolean;
   positionSeconds: number | null;
   durationSeconds: number | null;
   positionUpdatedAt: number | null;
@@ -16,6 +17,7 @@ interface MusicStore {
 export const useMusicStore = create<MusicStore>((set) => ({
   track: null,
   isPlaying: false,
+  canSeek: false,
   positionSeconds: null,
   durationSeconds: null,
   positionUpdatedAt: null,
@@ -23,6 +25,7 @@ export const useMusicStore = create<MusicStore>((set) => ({
     set({
       track: state.track,
       isPlaying: state.isPlaying,
+      canSeek: state.canSeek ?? false,
       positionSeconds: state.positionSeconds ?? null,
       durationSeconds: state.track?.durationSeconds ?? null,
       positionUpdatedAt: Date.now(),
@@ -39,6 +42,7 @@ export const useMusicStore = create<MusicStore>((set) => ({
   applyProgressEvent: (event) =>
     set({
       isPlaying: event.isPlaying,
+      ...(event.canSeek !== undefined ? { canSeek: event.canSeek } : {}),
       ...(event.positionSeconds !== undefined
         ? { positionSeconds: event.positionSeconds, positionUpdatedAt: Date.now() }
         : {}),

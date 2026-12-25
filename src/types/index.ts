@@ -32,6 +32,8 @@ export interface PlaybackState {
   isPlaying: boolean;
   /** Elapsed playback position in seconds, when available. */
   positionSeconds?: number;
+  /** Whether this player lets other apps move the position. */
+  canSeek?: boolean;
 }
 
 /* ------------------------------------------------------------------ */

@@ -1,8 +1,11 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Minus, Pocket as PocketGlyph, X } from "lucide-react";
+import { Eye, EyeOff, Minus, Settings, X } from "lucide-react";
+import { useCapture } from "../../stores/capture";
+import { useUiStore } from "../../stores/ui";
 import { IconButton } from "./IconButton";
+import { Pop } from "./Motion";
+import { NookMark } from "./NookMark";
 import { UpdateButton } from "./UpdateNotice";
-import { CaptureControls } from "./CaptureControls";
 
 const appWindow = getCurrentWindow();
 
@@ -12,32 +15,54 @@ const appWindow = getCurrentWindow();
  * Milestone 2 when the tray icon lands.
  */
 export function TitleBar() {
+  const capture = useCapture((s) => s.status);
+  const toggleCapture = useCapture((s) => s.toggle);
+  const paused = capture?.paused ?? false;
+  const settingsOpen = useUiStore((s) => s.settingsOpen);
+  const setSettingsOpen = useUiStore((s) => s.setSettingsOpen);
+
   return (
     <header
       data-tauri-drag-region
       className="flex h-11 shrink-0 items-center justify-between pl-4"
     >
       <div data-tauri-drag-region className="flex items-center gap-2">
-        <span className="flex size-5 items-center justify-center rounded-md border border-hairline bg-elevated text-ink-secondary">
-          <PocketGlyph size={12} strokeWidth={2} />
-        </span>
+        <NookMark lit className="pointer-events-none w-[18px]" />
         <span
           data-tauri-drag-region
-          className="text-[13px] font-semibold tracking-wide"
+          className="font-display text-lg leading-none font-semibold"
         >
-          Nook
+          nook
         </span>
       </div>
 
       <div className="flex items-center gap-1 pr-2">
-        <CaptureControls />
+        <IconButton
+          label={paused ? "Resume clipboard capture" : "Pause clipboard capture"}
+          size="sm"
+          disabled={!capture}
+          className={paused ? "text-lamp" : ""}
+          onClick={() => void toggleCapture()}
+        >
+          <Pop id={paused ? "on" : "off"}>
+            {paused ? <EyeOff size={15} /> : <Eye size={15} />}
+          </Pop>
+        </IconButton>
         <UpdateButton />
+        <IconButton
+          label="Settings"
+          size="sm"
+          aria-expanded={settingsOpen}
+          onClick={() => setSettingsOpen(!settingsOpen)}
+        >
+          <Settings size={15} />
+        </IconButton>
         <IconButton
           label="Minimize"
           size="sm"
-          onClick={() => void appWindow.hide()}
+          onClick={() => void appWindow.close()}
         >
-          <Minus size={14} strokeWidth={1.75} />
+          <Minus size={16} strokeWidth={1.75} />
         </IconButton>
         <IconButton
           label="Close"
@@ -45,7 +70,7 @@ export function TitleBar() {
           className="hover:bg-danger/15 hover:text-danger"
           onClick={() => void appWindow.close()}
         >
-          <X size={14} strokeWidth={1.75} />
+          <X size={16} strokeWidth={1.75} />
         </IconButton>
       </div>
     </header>

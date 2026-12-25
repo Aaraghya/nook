@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { eventsOn, type AgendaEvent } from "./agenda.ts";
 import {
   parseCalendarInput,
   parseEventText,
@@ -49,4 +50,33 @@ export function deleteCalendarEntry(id: string): Promise<void> {
 
 export function clearCalendarEntries(): Promise<void> {
   return invoke("calendar_clear_entries");
+}
+
+export interface Reminder {
+  id: string;
+  title: string;
+  startMs: number;
+}
+
+export function fetchReminders(): Promise<Reminder[]> {
+  return invoke<Reminder[]>("reminders_get");
+}
+
+export function setReminder(id: string, title: string, start: Date): Promise<void> {
+  return invoke("reminder_set", { id, title, startMs: start.getTime() });
+}
+
+export function removeReminder(id: string): Promise<void> {
+  return invoke("reminder_delete", { id });
+}
+
+/** Null when no calendar address is set. */
+export async function fetchTodaysEvents(): Promise<AgendaEvent[] | null> {
+  const feed = await invoke<string | null>("calendar_feed");
+  if (feed === null) return null;
+  try {
+    return eventsOn(feed, new Date());
+  } catch {
+    throw "Google sent a calendar Nook can’t read.";
+  }
 }

@@ -40,6 +40,22 @@ CREATE TABLE IF NOT EXISTS calendar_entries (
     created_at_ms INTEGER NOT NULL,
     updated_at_ms INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+-- Not named `snippets`: that legacy table is dropped above on every launch.
+CREATE TABLE IF NOT EXISTS saved_snippets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    content TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS reminders (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    start_ms INTEGER NOT NULL,
+    notify_at_ms INTEGER NOT NULL
+);
 ";
 
 pub fn init(app: &AppHandle) -> Result<Connection, String> {

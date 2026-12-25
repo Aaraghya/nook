@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 
 use crate::calendar;
+use crate::reminders::{self, Reminder};
+use crate::settings::SettingsState;
 use crate::storage::{now_ms, Db};
 
 #[derive(Serialize)]
@@ -42,7 +44,7 @@ pub fn calendar_open_event(draft: EventDraft) -> Result<(), String> {
         draft.location.as_deref(),
         draft.details.as_deref(),
     );
-    calendar::open_eventedit_url(&url)
+    calendar::open_in_browser(&url)
 }
 
 #[tauri::command]
@@ -116,4 +118,62 @@ pub fn calendar_clear_entries(db: State<Db>) -> Result<(), String> {
         .execute("DELETE FROM calendar_entries", [])
         .map_err(|error| format!("calendar clear failed: {error}"))?;
     Ok(())
+}
+
+/// Fetch the user's private Google Calendar feed as iCal text, or None when no
+/// address is set. Errors never include the address, which is a secret.
+#[tauri::command]
+pub async fn calendar_feed(
+    settings: State<'_, SettingsState>,
+) -> Result<Option<String>, &'static str> {
+    const MAX_BYTES: usize = 10 * 1024 * 1024;
+    const FAILED: &str =
+        "Couldn’t load Google Calendar. Check your connection and the address in settings.";
+    let Some(url) = settings.0.lock().unwrap().calendar_url.clone() else {
+        return Ok(None);
+    };
+    let client = reqwest::Client::builder()
+        .https_only(true)
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(20))
+        .build()
+        .map_err(|_| FAILED)?;
+    let mut response = client.get(url).send().await.map_err(|_| FAILED)?;
+    if !response.status().is_success() {
+        return Err(FAILED);
+    }
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| FAILED)? {
+        if body.len() + chunk.len() > MAX_BYTES {
+            return Err("This calendar is too large to show.");
+        }
+        body.extend_from_slice(&chunk);
+    }
+    String::from_utf8(body).map(Some).map_err(|_| FAILED)
+}
+
+#[tauri::command]
+pub fn reminders_get(db: State<Db>) -> Result<Vec<Reminder>, String> {
+    reminders::list(&db.0.lock().unwrap()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn reminder_set(
+    db: State<Db>,
+    settings: State<SettingsState>,
+    id: String,
+    title: String,
+    start_ms: i64,
+) -> Result<(), String> {
+    let Some(minutes) = settings.0.lock().unwrap().remind_minutes else {
+        return Ok(());
+    };
+    let now = now_ms() as i64;
+    reminders::set(&db.0.lock().unwrap(), &id, &title, start_ms, minutes, now)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn reminder_delete(db: State<Db>, id: String) -> Result<(), String> {
+    reminders::delete(&db.0.lock().unwrap(), &id).map_err(|e| e.to_string())
 }

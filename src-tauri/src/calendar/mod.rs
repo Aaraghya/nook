@@ -46,7 +46,7 @@ pub fn build_eventedit_url(
     url
 }
 
-pub fn open_eventedit_url(url: &str) -> Result<(), String> {
+pub fn open_in_browser(url: &str) -> Result<(), String> {
     let url_hstring = HSTRING::from(url);
     let instance =
         unsafe { ShellExecuteW(None, w!("open"), &url_hstring, None, None, SW_SHOWNORMAL) };
