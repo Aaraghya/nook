@@ -6,6 +6,8 @@ i got tired of opening three different tabs to copy something again, add a calen
 
 run `nook.exe`, follow the prompts, then open nook. **ctrl + shift + n** brings it up or hides it. the installer includes webview2. nothing to unzip.
 
+<img src="assets/nook-clipstack.png" width="320" alt="nook’s clipstack with a pinned lunch reminder and recent clips">
+
 ## what’s in it
 
 - **clipstack** — search copied text, pin favourites & copy them back in one click. formatting like bold text and links carries over when both apps support it.
