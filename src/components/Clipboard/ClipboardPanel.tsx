@@ -1,4 +1,5 @@
-import { Check, ClipboardList, Copy, Pin, PinOff, Trash2 } from "lucide-react";
+import { Check, Copy, Pin, PinOff, Trash2 } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   copyClipboardEntry,
@@ -10,16 +11,19 @@ import {
 import { sortClipboardEntries, useClipboardStore } from "../../stores/clipboard";
 import { EmptyState } from "../common/EmptyState";
 import { IconButton } from "../common/IconButton";
+import { ClipList, ClipRow, Pop, SlidePanel, SPRING } from "../common/Motion";
 import { SearchInput } from "../common/SearchInput";
 import { ImageHistory } from "./ImageHistory";
 
 const COPY_FEEDBACK_MS = 1200;
 
-export function ClipboardPanel() {
-  const category = useClipboardStore((s) => s.category);
-  const setCategory = useClipboardStore((s) => s.setCategory);
+const CATEGORIES = [
+  { id: "text", label: "Text", search: "Search clips" },
+  { id: "images", label: "Images", search: "Search images" },
+] as const;
+
+function TextHistory({ query }: { query: string }) {
   const entries = useClipboardStore((s) => s.entries);
-  const [query, setQuery] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const feedbackTimer = useRef<number | null>(null);
 
@@ -83,115 +87,148 @@ export function ClipboardPanel() {
       .catch(() => undefined);
   };
 
-  const renderText = () => (
-    <>
-      <SearchInput
-        value={query}
-        onChange={setQuery}
-        placeholder="Search clips"
-      />
-      {entries.length === 0 ? (
-        <EmptyState
-          icon={ClipboardList}
-          title="No clips yet"
-          hint="Copy text and it will land here, ready to paste again."
-        />
-      ) : visibleEntries.length === 0 ? (
-        <EmptyState
-          icon={ClipboardList}
-          title="No matches"
-          hint="Try a different word or clear the search."
-        />
-      ) : (
-        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-0.5">
-          {visibleEntries.map((entry) => (
-            <article
+  return (
+    <ClipList
+      empty={
+        entries.length === 0 ? (
+          <EmptyState
+            key="empty"
+            title="No clips yet"
+            hint="Copy text and it will land here, ready to paste again."
+          />
+        ) : visibleEntries.length === 0 ? (
+          <EmptyState
+            key="no-match"
+            title="No matches"
+            hint="Try a different word or clear the search."
+          />
+        ) : null
+      }
+    >
+          {visibleEntries.map((entry, index) => (
+            <ClipRow
               key={entry.id}
-              className="group rounded-control border border-hairline bg-elevated/60 p-3 transition-colors duration-150 ease-out-quart hover:border-hairline-strong"
+              pinned={entry.pinned}
+              index={index}
+              className="group px-3 pt-2.5 pb-2"
             >
-              <p className="line-clamp-4 whitespace-pre-wrap break-words text-xs leading-relaxed text-ink-secondary">
+              <p className="line-clamp-4 whitespace-pre-wrap break-words text-sm leading-snug text-ink">
                 {entry.content}
               </p>
-              <footer className="mt-2 flex items-center justify-between">
+              <footer className="mt-1 flex h-6 items-center justify-between">
                 <div className="flex items-center gap-1.5">
                   {entry.pinned && (
                     <Pin
-                      size={11}
+                      size={12}
                       strokeWidth={1.75}
-                      className="fill-current text-amber-400/90"
+                      aria-label="Pinned"
+                      className="fill-current text-lamp"
                     />
                   )}
                   <time
                     dateTime={entry.capturedAt}
-                    className="text-[10px] tabular-nums text-ink-muted"
+                    className="text-xs tabular-nums text-ink-muted group-hover:text-ink-secondary"
                   >
                     {formatTimestamp(entry.capturedAt)}
                   </time>
                 </div>
                 <div
-                  className={`flex items-center gap-0.5 transition-opacity duration-150 ease-out-quart ${
+                  className={`-mr-1.5 flex items-center gap-0.5 origin-right transition-[scale] duration-150 ease-out-quart ${
                     copiedId === entry.id
-                      ? "opacity-100"
-                      : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+                      ? ""
+                      : "scale-0 group-focus-within:scale-100 group-hover:scale-100"
                   }`}
                 >
                   <IconButton
-                    label="Copy clip"
+                    label={copiedId === entry.id ? "Clip copied" : "Copy clip"}
+                    className="hover:bg-ink/10"
                     size="sm"
                     onClick={() => handleCopy(entry.id)}
                   >
-                    {copiedId === entry.id ? (
-                      <Check size={13} strokeWidth={2} />
-                    ) : (
-                      <Copy size={13} strokeWidth={1.75} />
-                    )}
+                    <Pop id={copiedId === entry.id ? "copied" : "copy"}>
+                      {copiedId === entry.id ? (
+                        <Check size={15} strokeWidth={2.5} className="text-success" />
+                      ) : (
+                        <Copy size={15} strokeWidth={1.75} />
+                      )}
+                    </Pop>
                   </IconButton>
                   <IconButton
                     label={entry.pinned ? "Unpin clip" : "Pin clip"}
+                    className="hover:bg-ink/10"
                     size="sm"
                     onClick={() => handleTogglePin(entry.id)}
                   >
-                    {entry.pinned ? (
-                      <PinOff size={13} strokeWidth={1.75} />
-                    ) : (
-                      <Pin size={13} strokeWidth={1.75} />
-                    )}
+                    <Pop id={entry.pinned ? "unpin" : "pin"}>
+                      {entry.pinned ? (
+                        <PinOff size={15} strokeWidth={1.75} />
+                      ) : (
+                        <Pin size={15} strokeWidth={1.75} />
+                      )}
+                    </Pop>
                   </IconButton>
                   <IconButton
                     label="Delete clip"
+                    className="hover:bg-ink/10"
                     size="sm"
                     onClick={() => handleDelete(entry.id)}
                   >
-                    <Trash2 size={13} strokeWidth={1.75} />
+                    <Trash2 size={15} strokeWidth={1.75} />
                   </IconButton>
                 </div>
               </footer>
-            </article>
+            </ClipRow>
           ))}
-        </div>
-      )}
-    </>
+    </ClipList>
   );
+}
+
+export function ClipboardPanel() {
+  const category = useClipboardStore((s) => s.category);
+  const setCategory = useClipboardStore((s) => s.setCategory);
+  const [query, setQuery] = useState("");
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
-      <header className="flex items-center justify-between">
-        <h2 className="text-[13px] font-semibold">ClipStack</h2>
-        <div role="group" aria-label="Clipboard category" className="flex gap-0.5 rounded-full bg-elevated p-0.5">
-          {(["text", "images"] as const).map((value) => (
-            <button
-              type="button"
-              key={value}
-              aria-pressed={value === category}
-              onClick={() => setCategory(value)}
-              className="cursor-pointer rounded-full px-3 py-1 text-[11px] font-medium text-ink-muted outline-none hover:text-ink-secondary focus-visible:ring-1 focus-visible:ring-hairline-strong aria-pressed:bg-raised aria-pressed:text-ink"
-            >
-              {value === "text" ? "Text" : "Images"}
-            </button>
-          ))}
-        </div>
-      </header>
-      {category === "images" ? <ImageHistory /> : renderText()}
+    <div className="flex h-full min-h-0 flex-col gap-2">
+      <div role="group" aria-label="Clipboard category" className="flex h-9 shrink-0 rounded-control bg-elevated p-1">
+        {CATEGORIES.map(({ id, label }) => (
+          <button
+            type="button"
+            key={id}
+            aria-pressed={id === category}
+            onClick={() => {
+              setCategory(id);
+              setQuery("");
+            }}
+            className="focus-lamp relative flex-1 cursor-pointer rounded-md text-[13px] font-medium text-ink-muted hover:text-ink aria-pressed:text-ink"
+          >
+            {id === category && (
+              <motion.span
+                layoutId="category-pill"
+                layoutDependency={category}
+                className="absolute inset-0 rounded-md bg-raised"
+                transition={SPRING}
+              />
+            )}
+            <span className="relative">{label}</span>
+          </button>
+        ))}
+      </div>
+      <SearchInput
+        value={query}
+        onChange={setQuery}
+        placeholder={CATEGORIES.find(({ id }) => id === category)?.search}
+      />
+      <AnimatePresence mode="wait" initial={false}>
+        <SlidePanel
+          key={category}
+          className="flex min-h-0 flex-1 flex-col gap-2"
+          from={category === "text" ? "left" : "right"}
+        >
+          {category === "text" && <TextHistory query={query} />}
+          {category === "images" && <ImageHistory query={query} />}
+        </SlidePanel>
+      </AnimatePresence>
     </div>
   );
 }

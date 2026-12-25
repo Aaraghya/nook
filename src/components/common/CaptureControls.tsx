@@ -2,6 +2,7 @@ import { Keyboard, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { Button } from "./Button";
 import { IconButton } from "./IconButton";
 
 interface Status {
@@ -51,26 +52,26 @@ export function CaptureControls() {
     <>
       <button type="button" disabled={!status} aria-label={action}
         title={action + (status?.available && status.shortcut ? " (" + shortcut + ")" : "")}
-        className={`flex h-7 cursor-pointer items-center gap-1 rounded-full px-2 text-xs hover:bg-raised focus-visible:outline disabled:opacity-40 ${paused ? "bg-elevated text-amber-400" : "text-ink-secondary"}`}
+        className={`focus-lamp flex h-7 cursor-pointer items-center gap-1 rounded-full px-2 text-xs font-medium disabled:opacity-40 ${paused ? "bg-lamp/14 text-lamp hover:bg-lamp/20" : "text-ink-secondary hover:bg-raised hover:text-ink"}`}
         onClick={() => {
           setError("");
           void invoke("toggle_capture").catch(e => setError(String(e)));
         }}>
         {paused ? <Play size={13} /> : <Pause size={13} />}
-        <span aria-live="polite">{paused ? "Paused · Resume" : "Pause"}</span>
+        <span aria-live="polite">{paused ? "Paused" : "Pause"}</span>
       </button>
       <IconButton size="sm" label={"Clipboard capture shortcut: " + shortcut}
-        className={warning ? "text-amber-400" : ""} onClick={configure}>
+        className={warning ? "text-danger" : ""} onClick={configure}>
         <Keyboard size={15} />
       </IconButton>
       {warning && !dialog.current?.open && (
         <button type="button" onClick={configure}
-          className="absolute top-11 right-3 z-20 rounded-control bg-raised p-2 text-xs text-amber-400">
+          className="focus-lamp absolute top-11 right-3 z-20 cursor-pointer rounded-control bg-raised px-3 py-2 text-[13px] text-danger shadow-panel">
           {warning}
         </button>
       )}
       <dialog ref={dialog} aria-label="Clipboard capture shortcut"
-        className="m-auto w-72 rounded-card border border-hairline bg-surface p-4 text-xs text-ink backdrop:bg-black/60"
+        className="m-auto w-72 rounded-card border border-hairline-strong bg-surface p-4 text-[13px] leading-snug text-ink shadow-panel backdrop:bg-[#120c18]/80"
         onClose={() => setError("")}>
         <form className="space-y-3" onSubmit={async event => {
           event.preventDefault();
@@ -79,24 +80,24 @@ export function CaptureControls() {
             dialog.current?.close();
           } catch (e) { setError(String(e)); }
         }}>
-          <h2 className="text-sm font-semibold">Clipboard capture shortcut</h2>
-          <p>Pause or resume from any app while Nook is running.</p>
+          <h2 className="font-display text-lg leading-tight font-semibold">Clipboard capture shortcut</h2>
+          <p className="text-ink-secondary">Pause or resume from any app while Nook is running.</p>
           <div className="flex gap-2">
-            <select aria-label="Modifiers" className="flex-1 rounded-control bg-raised p-2" value={mods}
+            <select aria-label="Modifiers" className="focus-lamp h-9 flex-1 cursor-pointer rounded-control border-r-8 border-transparent bg-raised px-3" value={mods}
               onChange={e => setMods(e.target.value)}>
               <option value="">Off</option>
               {["Ctrl+Shift", "Ctrl+Alt", "Alt+Shift"].map(m => <option key={m}>{m}</option>)}
             </select>
-            <select aria-label="Letter" className="rounded-control bg-raised p-2" disabled={!mods}
+            <select aria-label="Letter" className="focus-lamp h-9 cursor-pointer rounded-control border-r-8 border-transparent bg-raised px-3 disabled:opacity-40" disabled={!mods}
               value={letter} onChange={e => setLetter(e.target.value)}>
               {Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ", l =>
                 <option key={l} disabled={mods === "Ctrl+Shift" && l === "N"}>{l}</option>)}
             </select>
           </div>
-          {warning && <p role="alert" className="text-amber-400">{warning}</p>}
-          <div className="flex justify-end gap-3">
-            <button type="button" onClick={() => dialog.current?.close()}>Cancel</button>
-            <button className="rounded-control bg-raised px-3 py-2">Save</button>
+          {warning && <p role="alert" className="text-danger">{warning}</p>}
+          <div className="flex justify-end gap-1">
+            <Button variant="ghost" onClick={() => dialog.current?.close()}>Cancel</Button>
+            <Button type="submit">Save</Button>
           </div>
         </form>
       </dialog>

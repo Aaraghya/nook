@@ -1,48 +1,76 @@
 @import "tailwindcss";
+@import "@fontsource-variable/gabarito";
+@import "@fontsource-variable/atkinson-hyperlegible-next";
 
 /*
  * Nook design system.
  *
- * Dark charcoal, iOS-inspired. Tokens are declared once here and consumed
- * as Tailwind utilities (bg-surface, text-ink-secondary, border-hairline,
- * rounded-panel, shadow-card, ...). Tune values here, not in components.
+ * A lamplit alcove at dusk, taken from the app icon: aubergine room, amber
+ * arch, one glowing orb. Amber is reserved for the lamp, the active thing and
+ * things you kept. Tune values here, not in components.
  */
 @theme {
-  /* Surfaces */
-  --color-surface: #171717; /* window background */
-  --color-elevated: #222222; /* cards / primary surfaces */
-  --color-raised: #292929; /* chips, controls, hover surfaces */
+  /* Room */
+  --color-surface: #1f1a26; /* window background */
+  --color-elevated: #2a2433; /* fields, list rows */
+  --color-raised: #393144; /* hover and pressed surfaces */
 
   /* Text */
-  --color-ink: #f5f5f5; /* primary text */
-  --color-ink-secondary: #a1a1aa; /* secondary text */
-  --color-ink-muted: #71717a; /* muted / hint text */
+  --color-ink: #f8efe3;
+  --color-ink-secondary: #c9bdc9;
+  --color-ink-muted: #a195a6;
 
   /* Lines */
-  --color-hairline: rgba(255, 255, 255, 0.08);
-  --color-hairline-strong: rgba(255, 255, 255, 0.14);
+  --color-hairline: rgba(248, 239, 227, 0.09);
+  --color-hairline-strong: rgba(248, 239, 227, 0.2);
 
-  /* Feedback accents (used sparingly) */
-  --color-success: #4ade80;
-  --color-danger: #f87171;
+  /* Lamp */
+  --color-glow: #fde3bf; /* top of the arch */
+  --color-lamp: #f6b765; /* the accent */
+  --color-ember: #e0893f; /* arch floor */
+  --color-orb: #fff6d6;
+  --color-soot: #2e1a12; /* text on lamplight */
 
-  /* Typography */
+  /* Feedback */
+  --color-success: #9fd8a4;
+  --color-danger: #ff9a8b;
+
+  /* Typography: Gabarito for names and headings; Atkinson keeps l/1/I and
+     0/O distinct, which matters when the content is copied codes and links. */
+  --font-display: "Gabarito Variable", "Segoe UI", system-ui, sans-serif;
   --font-sans:
-    -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display",
-    "Segoe UI", system-ui, sans-serif;
+    "Atkinson Hyperlegible Next Variable", "Segoe UI", system-ui, sans-serif;
 
   /* Shape */
-  --radius-panel: 20px; /* the floating panel itself */
-  --radius-card: 16px; /* cards */
-  --radius-control: 12px; /* buttons, inputs, artwork */
+  --radius-card: 16px;
+  --radius-control: 10px;
 
-  /* Elevation */
-  --shadow-panel:
-    0 24px 60px rgba(0, 0, 0, 0.55), 0 4px 16px rgba(0, 0, 0, 0.4);
-  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-panel: 0 24px 60px rgba(12, 7, 18, 0.6);
 
   /* Motion */
   --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+/* A short window, where the player gives its room to the lists. */
+@custom-variant short (@media (height < 600px));
+
+/* The icon's silhouette: round head, square feet. */
+@utility arch {
+  border-radius: 999px 999px 4px 4px;
+}
+
+@utility lamplight {
+  background:
+    radial-gradient(60% 34% at 50% 100%, color-mix(in oklab, var(--color-glow), var(--color-lamp) 45%) 0%, transparent 100%),
+    linear-gradient(var(--color-glow), var(--color-lamp) 58%, var(--color-ember));
+}
+
+@utility focus-lamp {
+  outline: none;
+  &:focus-visible {
+    outline: 2px solid var(--color-lamp);
+    outline-offset: 2px;
+  }
 }
 
 @layer base {
@@ -52,6 +80,16 @@
     height: 100%;
   }
 
+  /* Clip, not hidden: focusing something still sliding in must not scroll it. */
+  #root {
+    overflow: clip;
+  }
+
+  /* Native menus follow this, or they open white. */
+  :root {
+    color-scheme: dark;
+  }
+
   body {
     @apply bg-surface font-sans text-ink antialiased;
     overflow: hidden;
@@ -59,6 +97,30 @@
 
     /* Desktop-app chrome: text is not selectable outside content areas. */
     user-select: none;
+  }
+
+  /* Slides up and back down in CSS: the top layer keeps it painted while it
+     leaves. */
+  dialog,
+  dialog::backdrop {
+    translate: 0 100dvh;
+    transition: all 220ms var(--ease-out-quart) allow-discrete;
+  }
+
+  dialog[open],
+  dialog[open]::backdrop {
+    translate: 0 0;
+
+    @starting-style {
+      translate: 0 100dvh;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    dialog,
+    dialog::backdrop {
+      transition: none;
+    }
   }
 
   /* Slim, unobtrusive scrollbars for content lists. */
@@ -72,11 +134,11 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--color-hairline-strong);
     border-radius: 999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.2);
+    background: var(--color-ink-muted);
   }
 }

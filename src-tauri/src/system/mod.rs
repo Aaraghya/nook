@@ -1,6 +1,11 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, LogicalPosition, Manager, WebviewWindow, Window, WindowEvent, Wry};
+use tauri::{
+    AppHandle, Emitter, LogicalPosition, Manager, WebviewWindow, Window, WindowEvent, Wry,
+};
 use tauri_plugin_autostart::ManagerExt as _;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt as _, ShortcutState};
 use windows::core::w;
@@ -13,6 +18,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
 const GLOBAL_SHORTCUT: &str = "Ctrl+Shift+N";
 const MAIN_WINDOW: &str = "main";
 const TASKBAR_MARGIN: i32 = 12;
+/// Time the frontend gets to animate shut before the window hides.
+const CLOSE_MS: u64 = 180;
+
+static CLOSING: AtomicBool = AtomicBool::new(false);
 
 struct CaptureToggle(MenuItem<Wry>);
 
@@ -117,17 +126,36 @@ fn taskbar_anchor_position(window: &WebviewWindow) -> Option<LogicalPosition<f64
 pub fn handle_window_event(window: &Window, event: &WindowEvent) {
     if let WindowEvent::CloseRequested { api, .. } = event {
         api.prevent_close();
-        let _ = window.hide();
+        hide_main(window.app_handle());
     }
 }
 
+/// Lets the frontend animate shut, then hides, unless it was reopened meanwhile.
+fn hide_main(app: &AppHandle) {
+    let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
+        return;
+    };
+    if CLOSING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let _ = window.emit("window:open", false);
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(CLOSE_MS));
+        if CLOSING.swap(false, Ordering::SeqCst) {
+            let _ = window.hide();
+        }
+    });
+}
+
 pub fn show_main(app: &AppHandle) {
+    CLOSING.store(false, Ordering::SeqCst);
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
         if window.is_minimized().unwrap_or(false) {
             let _ = window.unminimize();
         }
         let _ = window.show();
         let _ = window.set_focus();
+        let _ = window.emit("window:open", true);
     }
 }
 
@@ -135,8 +163,8 @@ pub fn toggle_main(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
         let visible =
             window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false);
-        if visible {
-            let _ = window.hide();
+        if visible && !CLOSING.load(Ordering::SeqCst) {
+            hide_main(app);
         } else {
             show_main(app);
         }

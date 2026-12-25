@@ -15,19 +15,20 @@ export function SearchInput({
   const inputRef = useRef<HTMLInputElement>(null);
 
   return (
-    <div className="flex h-8 shrink-0 items-center gap-2 rounded-control border border-hairline bg-elevated/60 px-2.5 transition-colors duration-150 ease-out-quart focus-within:border-hairline-strong">
+    <div className="flex h-9 shrink-0 items-center gap-2 rounded-control border border-transparent bg-elevated px-3 focus-within:border-lamp/60">
       <Search
-        size={13}
+        size={15}
         strokeWidth={1.75}
         className="shrink-0 text-ink-muted"
       />
       <input
         ref={inputRef}
         type="text"
+        aria-label={placeholder}
         value={value}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
-        className="min-w-0 flex-1 bg-transparent text-xs text-ink outline-none placeholder:text-ink-muted"
+        className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-muted"
       />
       {value !== "" && (
         <button
@@ -37,9 +38,9 @@ export function SearchInput({
             onChange("");
             inputRef.current?.focus();
           }}
-          className="inline-flex size-4 cursor-pointer items-center justify-center rounded-full text-ink-muted transition-colors duration-150 ease-out-quart hover:bg-raised hover:text-ink"
+          className="focus-lamp inline-flex size-5 cursor-pointer items-center justify-center rounded-full text-ink-muted hover:bg-raised hover:text-ink"
         >
-          <X size={11} strokeWidth={2} />
+          <X size={13} strokeWidth={2} />
         </button>
       )}
     </div>
