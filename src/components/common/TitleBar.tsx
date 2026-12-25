@@ -1,8 +1,9 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Minus, Pocket as PocketGlyph, X } from "lucide-react";
+import { Minus, X } from "lucide-react";
 import { IconButton } from "./IconButton";
-import { UpdateButton } from "./UpdateNotice";
 import { CaptureControls } from "./CaptureControls";
+import { NookMark } from "./NookMark";
+import { UpdateButton } from "./UpdateNotice";
 
 const appWindow = getCurrentWindow();
 
@@ -18,14 +19,12 @@ export function TitleBar() {
       className="flex h-11 shrink-0 items-center justify-between pl-4"
     >
       <div data-tauri-drag-region className="flex items-center gap-2">
-        <span className="flex size-5 items-center justify-center rounded-md border border-hairline bg-elevated text-ink-secondary">
-          <PocketGlyph size={12} strokeWidth={2} />
-        </span>
+        <NookMark lit className="pointer-events-none w-[18px]" />
         <span
           data-tauri-drag-region
-          className="text-[13px] font-semibold tracking-wide"
+          className="font-display text-lg leading-none font-semibold"
         >
-          Nook
+          nook
         </span>
       </div>
 
@@ -35,9 +34,9 @@ export function TitleBar() {
         <IconButton
           label="Minimize"
           size="sm"
-          onClick={() => void appWindow.hide()}
+          onClick={() => void appWindow.close()}
         >
-          <Minus size={14} strokeWidth={1.75} />
+          <Minus size={16} strokeWidth={1.75} />
         </IconButton>
         <IconButton
           label="Close"
@@ -45,7 +44,7 @@ export function TitleBar() {
           className="hover:bg-danger/15 hover:text-danger"
           onClick={() => void appWindow.close()}
         >
-          <X size={14} strokeWidth={1.75} />
+          <X size={16} strokeWidth={1.75} />
         </IconButton>
       </div>
     </header>

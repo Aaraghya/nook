@@ -5,6 +5,9 @@ interface UiState {
   /** Currently open section in the panel. */
   activeTab: TabId;
   setActiveTab: (tab: TabId) => void;
+  /** False while the window is hidden or animating shut. */
+  windowOpen: boolean;
+  setWindowOpen: (open: boolean) => void;
 }
 
 /**
@@ -15,4 +18,6 @@ interface UiState {
 export const useUiStore = create<UiState>((set) => ({
   activeTab: "clipboard",
   setActiveTab: (tab) => set({ activeTab: tab }),
+  windowOpen: false,
+  setWindowOpen: (windowOpen) => set({ windowOpen }),
 }));

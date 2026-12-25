@@ -25,7 +25,7 @@ export function IconButton({
       type={type ?? "button"}
       aria-label={label}
       title={label}
-      className={`inline-flex ${dims} cursor-pointer items-center justify-center rounded-full text-ink-secondary outline-none transition-colors duration-150 ease-out-quart hover:bg-raised hover:text-ink focus-visible:ring-1 focus-visible:ring-hairline-strong active:bg-raised/80 disabled:pointer-events-none disabled:opacity-40 ${className}`}
+      className={`focus-lamp inline-flex ${dims} cursor-pointer items-center justify-center rounded-full text-ink-secondary transition-[scale] active:scale-90 duration-150 ease-out-quart hover:bg-raised hover:text-ink active:bg-raised/80 disabled:pointer-events-none disabled:opacity-40 ${className}`}
       {...rest}
     />
   );

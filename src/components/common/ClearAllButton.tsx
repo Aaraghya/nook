@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
+import { Pop } from "./Motion";
 import { clearClipboardEntries } from "../../services/clipboard";
 import { useClipboardStore } from "../../stores/clipboard";
 import { useImageStore } from "../../stores/clipboardImages";
@@ -84,17 +85,19 @@ export function ClearAllButton() {
           : `Clear all ${clearLabel} entries`
       }
       title={`Clear all ${clearLabel} entries`}
-      className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors duration-150 ease-out-quart focus-visible:ring-1 focus-visible:ring-hairline-strong ${
+      className={`focus-lamp flex h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center rounded-full ${
         armed
-          ? "border-danger/40 bg-danger/15 text-danger"
-          : "border-hairline bg-elevated text-ink-muted hover:text-ink-secondary"
+          ? "bg-danger/15 px-3 text-danger"
+          : "-mr-2 text-ink-muted hover:bg-raised hover:text-ink"
       }`}
     >
-      {armed ? (
-        <span className="text-[10px] font-semibold">Sure?</span>
-      ) : (
-        <Trash2 size={14} strokeWidth={1.75} />
-      )}
+      <Pop id={armed ? "armed" : "idle"}>
+        {armed ? (
+          <span className="text-xs font-semibold">Clear all?</span>
+        ) : (
+          <Trash2 size={16} strokeWidth={1.75} />
+        )}
+      </Pop>
     </button>
   );
 }
