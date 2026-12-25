@@ -2,6 +2,10 @@
 
 ## What's new in v0.6.0
 
+**Already on v0.6.0? Reinstall from the updated download above to get the new image labels.** The version number is unchanged, so the in-app updater won’t offer this revision. For a portable copy, download the updated ZIP.
+
+ClipStack now labels new images with the source window title when available. For example, a picture copied from Pinterest in Chrome can show “Pinterest”. For Snipping Tool screenshots, Nook tries to use the window you were looking at before the capture. If it can’t identify the title, it falls back to the app name.
+
 **ClipStack now remembers images and formatted text.** Take a screenshot with **Win + Shift + S**, then open **Images** to preview it, pin it or copy it back at full size. Repeated copies of the same image share one entry.
 
 Copy a bold heading and a link from a browser. They appear as one readable entry in **Text**. Copy it back to keep the formatting in Word or paste just the words into a plain-text editor. Formatting depends on what the source and destination apps support.

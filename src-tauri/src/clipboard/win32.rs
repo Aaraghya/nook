@@ -85,7 +85,7 @@ pub(super) fn read_image(pid: u32) -> Option<(Format, Vec<u8>, u32)> {
     Some((Format::Dib, dib, pid))
 }
 
-// No foreground polling, window titles, browser integration or stored paths.
+// Resolve the application name without retaining its path.
 pub(super) fn source(pid: u32) -> Option<String> {
     if pid == 0 {
         return None;
@@ -106,7 +106,7 @@ pub(super) fn source(pid: u32) -> Option<String> {
     let path = String::from_utf16_lossy(&buf[..len as usize]);
     let stem = Path::new(&path).file_stem()?.to_str()?;
     Some(match stem.to_ascii_lowercase().as_str() {
-        "snippingtool" | "screenclippinghost" => "Snipping Tool".into(),
+        "snippingtool" | "screenclippinghost" | "screensketch" => "Snipping Tool".into(),
         "mspaint" => "Paint".into(),
         "msedge" => "Microsoft Edge".into(),
         "chrome" => "Chrome".into(),

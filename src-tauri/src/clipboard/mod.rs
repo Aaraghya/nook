@@ -19,6 +19,7 @@ pub(crate) mod rich_text;
 mod rtf;
 
 pub(crate) mod images;
+mod image_source;
 mod pixels;
 pub(crate) mod win32;
 
@@ -187,8 +188,15 @@ pub fn init(app: &AppHandle) {
     // Leave the existing text startup behavior intact. Only capture images
     // copied after the monitor starts, so a deleted clip stays deleted.
     let initial_sequence = unsafe { GetClipboardSequenceNumber() };
-    thread::spawn(move || loop {
+    thread::spawn(move || monitor(handle, initial_sequence));
+}
+
+fn monitor(handle: AppHandle, initial_sequence: u32) {
+    let mut focus = image_source::Focus::default();
+    focus.observe();
+    loop {
         thread::sleep(Duration::from_millis(POLL_INTERVAL_MS));
+        focus.observe();
         let sequence = unsafe { GetClipboardSequenceNumber() };
         let state = handle.state::<ClipboardState>();
         let mut stored = state.last_sequence.lock().unwrap();
@@ -205,7 +213,7 @@ pub fn init(app: &AppHandle) {
             capture_clipboard_text(&handle, text, formats);
         }
         if let Some((format, data, pid)) = clip.image {
-            let source = win32::source(pid);
+            let source = focus.label(pid);
             let at = crate::storage::now_ms();
             if let Some(image) = images::Capture::prepare(format, data) {
                 let db = handle.state::<Db>();
@@ -215,7 +223,7 @@ pub fn init(app: &AppHandle) {
                 }
             }
         }
-    });
+    }
 }
 
 fn capture_clipboard_text(app: &AppHandle, text: String, formats: Formats) {

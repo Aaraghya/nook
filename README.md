@@ -77,7 +77,9 @@ your calendar entries and clipstack history are stored locally at:
 
 clipstack checks for clipboard changes every half second and skips copies marked to exclude them from windows clipboard history. the database stores plain text and the original supported html and rtf together. these formats may contain source urls, hidden text or document metadata beyond the visible selection. nook shows only plain text. it does not render the markup, run scripts, fetch linked resources or upload your clips. when you paste, the receiving app handles the original content. deleting an entry or clearing text also removes its stored formatting.
 
-nook only captures new images while running. screenshots can include sensitive information. the local database stores full images (including any original png metadata), thumbnails, dimensions, capture times, pin status and, when available, the clipboard owner's app name. this may be the screenshot tool or browser. nook does not read tab titles, track browsing, take screenshots itself or send these images anywhere.
+nook only captures new images while running. screenshots and window titles can include sensitive information. the local database stores full images (including any original png metadata), thumbnails, dimensions, capture times, pin status and a source label. deleting the image removes its label.
+
+for an image copy, nook uses the active window title if the app owns the clipboard. for snipping tool, nook remembers the previous window’s identity in memory for up to a minute and reads its title when the screenshot arrives. a browser title can include the active tab’s name. if nook misses the switch or can’t read a useful title, it uses the app name when available. nook never lists tabs, reads browsing history, saves a separate title history or uploads images or labels.
 
 history persists between sessions. the database is not separately encrypted. deleting an entry removes it from nook’s history. it does not erase the windows clipboard, copies in other apps or backups, and sqlite may retain unused space.
 
